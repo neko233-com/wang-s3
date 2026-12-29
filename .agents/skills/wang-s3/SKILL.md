@@ -48,7 +48,11 @@ and --check; unknown declarations stay structural only.
   trust; Linux x64 actual synthetic 9/9. No arbitrary external plaintext.
 - Multipart pure plan/receipt helpers: `PlanMultipart`, `MultipartWindow`,
   `DecodeMultipartInitiation`, `RecordMultipartPart`, `PrepareMultipart...`,
-  decode completion/abort and `MarkMultipartUnknown`. No actual network yet.
+  decode completion/abort and `MarkMultipartUnknown`. Pure helpers perform no network.
   Never fabricate part receipts or auto-replay ambiguous mutation. Long
   logical offsets only; `PrepareMultipartFinalPart` cap896KiB.
   `wang test tests/Multipart.test.wang --strict -j 1` plus `--native`.
+- Local typed multipart actual four-byte lifecycle: only one final part
+  ≤896KiB, no generic POST or remote credentials. Unknown preserves ID and
+  blocks reuse; reconcile explicitly outside current API.
+  `WANG_GATE_COMPILER=wang python3 -B integration/RunMultipartPeer.py`.

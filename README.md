@@ -153,3 +153,14 @@ only ≤896KiB final part; ordinary multi-part large streaming and actual
 mutation transport are not implemented in this stage. Pure VM/native3/3,
 48.8TiB logical-only geometry and four-byte payload; strict8/330/59.
 Official limits: https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html
+
+Actual typed synthetic local lifecycle: `InitiateMultipartLocal`,
+`UploadMultipartFinalLocal`, `CompleteMultipartLocal`, `AbortMultipartLocal`.
+Only nonempty one-part ≤896KiB plan admitted (larger refused before TCP),
+POST is not enabled on generic FetchLocal. Caller explicitly decides each
+mutation; response media, ID, ETag and body exact. Unknown outcome on
+postdispatch malformed/status/truncation retains known upload ID and blocks
+replay/abort; no automatic reconciliation, no live service. Strict8/343/60;
+actual independent HMAC TCP 8/8 VM/native each, four-byte payload, explicit
+abort, denied large initiation, invalid initiation, duplicate ETag and
+completion HTTP200 Error/redirect/truncate.

@@ -57,3 +57,10 @@ TLS、Windows/Linux原生执行、multipart、ListObjectsV2、吞吐量。
 Unknown阻止继续直至调用方对账。当前HTTP正文仅允许≤896KiB末段，
 普通多段大流式传输及实际变更尚未实现。纯VM/Native各3/3，48.8TiB
 仅逻辑规划及四字节正文，严格8/330/59。
+
+实际类型化本机合成生命周期：`InitiateMultipartLocal`、
+`UploadMultipartFinalLocal`、`CompleteMultipartLocal`、`AbortMultipartLocal`。
+仅非空单段≤896KiB，较大规划TCP前拒绝；通用FetchLocal仍禁止POST。
+每次变更由调用方显式决定，精确媒体、ID、ETag及正文。发送后异常/
+非成功/截断为Unknown，保留已知上传ID，禁止重放/终止；无自动对账，
+非真实服务。严格8/343/60，独立HMAC TCP VM/Native各8/8，仅4字节。

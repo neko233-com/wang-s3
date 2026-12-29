@@ -369,3 +369,64 @@ pub fn PrepareMultipartAbort(host:string,state:MultipartState,accessKey:string,s
 }
 pub fn DecodeMultipartAbort(status:int64,bodyLength:int32,state:MultipartState)->MultipartState{if(!validActive(state)||status!=204||bodyLength!=0){return badMultipartState("invalid_abort_receipt");}return stateCopy(state,"Aborted","");}
 pub fn MarkMultipartUnknown(state:MultipartState)->MultipartState{if(!validActive(state)){return badMultipartState("invalid_active_upload");}return stateCopy(state,"Unknown","");}
+
+// Actual transport scope: one nonempty final part only, no unusable large upload creation.
+pub class MultipartWireResult { Ok:bool; Error:string; Status:int64; UnknownOutcome:bool; State:MultipartState; }
+pub fn SmallMultipartEligible(plan:MultipartPlan)->bool{return validMultipartPlan(plan)&&plan.PartCount==1&&plan.TotalSize<=(MaxPayload as int64);}
+fn wireResult(state:MultipartState,status:int64)->MultipartWireResult{return new MultipartWireResult{Ok:state.Ok,Error:state.Error,Status:status,UnknownOutcome:false,State:stateCopy(state,state.Phase,state.ETag)};}
+fn wireFailed(plan:MultipartPlan,state:MultipartState,code:string,status:int64,uncertain:bool)->MultipartWireResult{
+    var receipt=badMultipartState(code);if(validActive(state)){var phase="Active";if(uncertain){phase="Unknown";}receipt=stateCopy(state,phase,"");}
+    else if(state.Ok&&validMultipartPlan(state.Plan)&&validUploadId(state.UploadId)&&(state.Phase=="Unknown"||state.Phase=="Completed"||state.Phase=="Aborted")){receipt=stateCopy(state,state.Phase,state.ETag);}
+    else if(uncertain&&validMultipartPlan(plan)){receipt=new MultipartState{Ok:true,Error:"",Phase:"Unknown",Plan:copyMultiPlan(plan),UploadId:"",Parts:List.New(),ETag:""};}
+    return new MultipartWireResult{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,State:receipt};
+}
+fn xmlMedia(headers:Map<string,string>)->bool{if(!headers.Has("content-type")){return false;}const media=headers.Get("content-type").Split(";").Get(0).Trim().ToLower();return media=="application/xml"||media=="text/xml";}
+// Pure shared receipt adapter. Caller must provide an independently authenticated transport receipt.
+pub fn ResolveMultipartInitiation(plan:MultipartPlan,transportOk:bool,unknown:bool,status:int64,headers:Map<string,string>,data:bytes)->MultipartWireResult{
+    const empty=badMultipartState("not_initiated");if(!SmallMultipartEligible(plan)){return wireFailed(plan,empty,"invalid_small_upload",0,false);}
+    if(!transportOk){return wireFailed(plan,empty,"transport_failed",status,unknown);}
+    if(!xmlMedia(headers)){return wireFailed(plan,empty,"invalid_initiation_media",status,true);}
+    const state=DecodeMultipartInitiation(status,data,plan);if(!state.Ok){return wireFailed(plan,empty,state.Error,status,true);}return wireResult(state,status);
+}
+pub fn ResolveMultipartPart(state:MultipartState,transportOk:bool,unknown:bool,status:int64,headers:Map<string,string>,bodyLength:int32,sentLength:int64)->MultipartWireResult{
+    if(!validActive(state)||!SmallMultipartEligible(state.Plan)){return wireFailed(state.Plan,state,"invalid_small_upload",0,false);}
+    if(!transportOk){return wireFailed(state.Plan,state,"transport_failed",status,unknown);}
+    if(!headers.Has("etag")||bodyLength!=0){return wireFailed(state.Plan,state,"invalid_part_receipt",status,true);}
+    const result=RecordMultipartPart(state,status,state.Parts.Len()+1,sentLength,headers.Get("etag"));if(!result.Ok){return wireFailed(state.Plan,state,result.Error,status,true);}return wireResult(result,status);
+}
+pub fn ResolveMultipartComplete(state:MultipartState,transportOk:bool,unknown:bool,status:int64,headers:Map<string,string>,data:bytes)->MultipartWireResult{
+    if(!validActive(state)||!SmallMultipartEligible(state.Plan)){return wireFailed(state.Plan,state,"invalid_small_upload",0,false);}
+    if(!transportOk){return wireFailed(state.Plan,state,"transport_failed",status,unknown);}
+    if(!xmlMedia(headers)){return wireFailed(state.Plan,state,"invalid_completion_media",status,true);}
+    const result=DecodeMultipartComplete(status,data,state);if(!result.Ok){return wireFailed(state.Plan,state,result.Error,status,true);}return wireResult(result,status);
+}
+pub fn ResolveMultipartAbort(state:MultipartState,transportOk:bool,unknown:bool,status:int64,bodyLength:int32)->MultipartWireResult{
+    if(!validActive(state)||!SmallMultipartEligible(state.Plan)){return wireFailed(state.Plan,state,"invalid_small_upload",0,false);}
+    if(!transportOk){return wireFailed(state.Plan,state,"transport_failed",status,unknown);}
+    const result=DecodeMultipartAbort(status,bodyLength,state);if(!result.Ok){return wireFailed(state.Plan,state,result.Error,status,true);}return wireResult(result,status);
+}
+fn localMultipartPolicy(endpoint:string,plan:MultipartPlan,timeoutMs:int32)->bool{return Loopback(endpoint)&&SmallMultipartEligible(plan)&&timeoutMs>=1&&timeoutMs<=60000;}
+pub fn InitiateMultipartLocal(endpoint:string,plan:MultipartPlan,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->MultipartWireResult{
+    const empty=badMultipartState("not_initiated");if(!localMultipartPolicy(endpoint,plan,timeoutMs)){return wireFailed(plan,empty,"invalid_local_policy",0,false);}
+    const prepared=PrepareMultipartInitiation(endpoint,plan,accessKey,secretKey,sessionToken,region,timestamp);if(!prepared.Ok){return wireFailed(plan,empty,prepared.Error,0,false);}
+    const reply=http.FetchBytesBounded("POST","http://"+endpoint+prepared.Request.Target,prepared.Request.Headers,prepared.Body,endpoint,timeoutMs,131072);
+    return ResolveMultipartInitiation(plan,reply.TransportOk,reply.UnknownOutcome,reply.Response.Status,reply.Response.Headers,reply.Response.Body);
+}
+pub fn UploadMultipartFinalLocal(endpoint:string,state:MultipartState,body:bytes,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->MultipartWireResult{
+    if(!localMultipartPolicy(endpoint,state.Plan,timeoutMs)){return wireFailed(state.Plan,state,"invalid_local_policy",0,false);}
+    const prepared=PrepareMultipartFinalPart(endpoint,state,body,accessKey,secretKey,sessionToken,region,timestamp);if(!prepared.Ok){return wireFailed(state.Plan,state,prepared.Error,0,false);}
+    const reply=http.FetchBytesBounded("PUT","http://"+endpoint+prepared.Request.Target,prepared.Request.Headers,prepared.Body,endpoint,timeoutMs,131072);
+    return ResolveMultipartPart(state,reply.TransportOk,reply.UnknownOutcome,reply.Response.Status,reply.Response.Headers,reply.Response.Body.Len(),body.Len() as int64);
+}
+pub fn CompleteMultipartLocal(endpoint:string,state:MultipartState,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->MultipartWireResult{
+    if(!localMultipartPolicy(endpoint,state.Plan,timeoutMs)){return wireFailed(state.Plan,state,"invalid_local_policy",0,false);}
+    const prepared=PrepareMultipartComplete(endpoint,state,accessKey,secretKey,sessionToken,region,timestamp);if(!prepared.Ok){return wireFailed(state.Plan,state,prepared.Error,0,false);}
+    const reply=http.FetchBytesBounded("POST","http://"+endpoint+prepared.Request.Target,prepared.Request.Headers,prepared.Body,endpoint,timeoutMs,131072);
+    return ResolveMultipartComplete(state,reply.TransportOk,reply.UnknownOutcome,reply.Response.Status,reply.Response.Headers,reply.Response.Body);
+}
+pub fn AbortMultipartLocal(endpoint:string,state:MultipartState,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->MultipartWireResult{
+    if(!localMultipartPolicy(endpoint,state.Plan,timeoutMs)){return wireFailed(state.Plan,state,"invalid_local_policy",0,false);}
+    const prepared=PrepareMultipartAbort(endpoint,state,accessKey,secretKey,sessionToken,region,timestamp);if(!prepared.Ok){return wireFailed(state.Plan,state,prepared.Error,0,false);}
+    const reply=http.FetchBytesBounded("DELETE","http://"+endpoint+prepared.Request.Target,prepared.Request.Headers,prepared.Body,endpoint,timeoutMs,131072);
+    return ResolveMultipartAbort(state,reply.TransportOk,reply.UnknownOutcome,reply.Response.Status,reply.Response.Body.Len());
+}

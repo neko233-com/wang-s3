@@ -374,6 +374,116 @@
         "summary": "不确定发送后阻止后续操作。",
         "details": "不自动重放；须显式外部对账。"
       }
+    },
+    {
+      "id": "wang-s3::class:MultipartWireResult",
+      "en": {
+        "summary": "Typed mutation transport receipt.",
+        "details": "Unknown preserves the upload ID when known and blocks reuse; no auto retry; caller reconciles."
+      },
+      "zh-CN": {
+        "summary": "类型化变更传输回执。",
+        "details": "不确定保留已知上传ID并阻止复用，无自动重试，调用方对账。"
+      }
+    },
+    {
+      "id": "wang-s3::function:SmallMultipartEligible",
+      "en": {
+        "summary": "Check current one-final-part network scope.",
+        "details": "Nonempty one part ≤896KiB only; planning larger objects remains pure."
+      },
+      "zh-CN": {
+        "summary": "校验当前单末段网络范围。",
+        "details": "仅非空单段≤896KiB，大对象仍纯规划。"
+      }
+    },
+    {
+      "id": "wang-s3::function:ResolveMultipartInitiation",
+      "en": {
+        "summary": "Resolve exact complete initiation transport receipt.",
+        "details": "Validate XML/media and scope, unknown on ambiguous postdispatch. Caller must supply authentic transport receipt."
+      },
+      "zh-CN": {
+        "summary": "处理精确完整启动传输回执。",
+        "details": "校验XML/媒体及范围，发送后不明确则Unknown，须调用方提供可信回执。"
+      }
+    },
+    {
+      "id": "wang-s3::function:ResolveMultipartPart",
+      "en": {
+        "summary": "Resolve exact single final-part receipt.",
+        "details": "HTTP200 empty body strong ETag, exact sent length; unknown preserves state."
+      },
+      "zh-CN": {
+        "summary": "处理精确单末段回执。",
+        "details": "HTTP200空正文、强ETag及精确发送长度；Unknown保留状态。"
+      }
+    },
+    {
+      "id": "wang-s3::function:ResolveMultipartComplete",
+      "en": {
+        "summary": "Resolve exact completion receipt.",
+        "details": "HTTP200 Error/malformed body or non-success after dispatch is uncertain; no replay."
+      },
+      "zh-CN": {
+        "summary": "处理精确完成回执。",
+        "details": "HTTP200 Error/异常正文或发送后非成功均不确定，不重放。"
+      }
+    },
+    {
+      "id": "wang-s3::function:ResolveMultipartAbort",
+      "en": {
+        "summary": "Resolve exact explicit abort receipt.",
+        "details": "HTTP204 empty body only; no claim concurrent remote parts removed."
+      },
+      "zh-CN": {
+        "summary": "处理精确显式终止回执。",
+        "details": "仅HTTP204空正文，不声称删除其他并行远端段。"
+      }
+    },
+    {
+      "id": "wang-s3::function:InitiateMultipartLocal",
+      "en": {
+        "summary": "Initiate only one bounded synthetic local upload.",
+        "details": "Loopback only, ≤896KiB, explicit call, no production credentials."
+      },
+      "zh-CN": {
+        "summary": "仅启动一个有界本机合成上传。",
+        "details": "仅回环≤896KiB，显式调用，不使用真实凭据。"
+      }
+    },
+    {
+      "id": "wang-s3::function:UploadMultipartFinalLocal",
+      "en": {
+        "summary": "Send exactly one local final part.",
+        "details": "Only known active scope, exact length, one PUT and no automatic retry."
+      },
+      "zh-CN": {
+        "summary": "发送精确本机末段。",
+        "details": "仅已知活跃范围、精确长度、一次PUT，无自动重试。"
+      }
+    },
+    {
+      "id": "wang-s3::function:CompleteMultipartLocal",
+      "en": {
+        "summary": "Complete a known local upload explicitly.",
+        "details": "One bounded POST, strict XML receipt or unknown; no replay."
+      },
+      "zh-CN": {
+        "summary": "显式完成已知本机上传。",
+        "details": "一次有界POST，严格XML回执或Unknown，不重放。"
+      }
+    },
+    {
+      "id": "wang-s3::function:AbortMultipartLocal",
+      "en": {
+        "summary": "Explicitly abort known active local upload.",
+        "details": "One DELETE; no hidden abort/retry, unknown blocked."
+      },
+      "zh-CN": {
+        "summary": "显式终止已知活跃本机上传。",
+        "details": "一次DELETE，无隐藏终止/重试，Unknown阻止操作。"
+      }
     }
   ]
 }
