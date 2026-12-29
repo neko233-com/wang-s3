@@ -15,7 +15,7 @@ trap 'rm -rf -- "$scratch"' EXIT HUP INT TERM
 mkdir "$scratch/app" "$scratch/run"
 export WANG_HOME="$scratch/cache" GIT_TERMINAL_PROMPT=0
 profile="${WANG_S3_NATIVE_PROFILE:-standard}"
-case "$profile" in standard) fixture=NativeGate;; multipart) fixture=NativeMultipartGate;; stream) fixture=NativeStreamGate;; download) fixture=NativeDownloadGate;; *) echo "unsupported gate profile" >&2; exit 2;; esac
+case "$profile" in standard) fixture=NativeGate;; multipart) fixture=NativeMultipartGate;; stream) fixture=NativeStreamGate;; download) fixture=NativeDownloadGate;; assembly) fixture=NativeAssemblyGate;; *) echo "unsupported gate profile" >&2; exit 2;; esac
 cp "$script_root/tests/$fixture.wang" "$scratch/app/Main.wang"
 cat > "$scratch/app/wang.toml" <<'MANIFEST'
 [package]
@@ -58,4 +58,11 @@ openssl x509 -in ca.pem -outform DER -out ca.der
 openssl x509 -in wrong.pem -outform DER -out wrong.der
 rm ca.key ca.pem wrong.key wrong.pem server.csr server.ext
 [[ -z "$(docker --context kiri ps -q)" ]];sleep 2;[[ -z "$(docker --context kiri ps -q)" ]]
-docker --context kiri run --rm --pull=never --platform linux/amd64 --network none --memory 256m --cpus 1 --pids-limit 128 -e WANG_S3_CASES="${WANG_S3_CASES:-}" --mount type=bind,src="$scratch/run",dst=/bench,readonly --workdir /bench ubuntu:24.04 timeout -k 3s 35s /bench/peer /bench/client/wang-s3-https-gate
+if [[ "$profile" == assembly ]]; then
+ # Only disposable synthetic test key made guest-readable in private scratch.
+ chmod 755 "$scratch/run" "$scratch/run/client" "$scratch/run/client/wang-s3-https-gate" "$scratch/run/peer"
+ chmod 644 server.key server.pem ca.der wrong.der
+ docker --context kiri run --rm --pull=never --platform linux/amd64 --network none --memory 256m --cpus 1 --pids-limit 64 --user 65534:65534 --cap-drop ALL --security-opt no-new-privileges --tmpfs /fixture:rw,size=8m,mode=0700,uid=65534,gid=65534 --mount type=bind,src="$scratch/run",dst=/bench,readonly --workdir /bench ubuntu:24.04 timeout -k 2s 10s /bench/peer /bench/client/wang-s3-https-gate
+else
+ docker --context kiri run --rm --pull=never --platform linux/amd64 --network none --memory 256m --cpus 1 --pids-limit 128 -e WANG_S3_CASES="${WANG_S3_CASES:-}" --mount type=bind,src="$scratch/run",dst=/bench,readonly --workdir /bench ubuntu:24.04 timeout -k 3s 35s /bench/peer /bench/client/wang-s3-https-gate
+fi

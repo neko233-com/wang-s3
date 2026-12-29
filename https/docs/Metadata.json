@@ -143,6 +143,17 @@
         "summary": "经独立验证HTTPS读取精确下一检查点范围。",
         "details": "游标绑定主机/路径/强ETag/64位偏移；单次有界请求，不写盘、自动推进或重放；调用方验证提案并独立发布。"
       }
+    },
+    {
+      "id": "wang-s3-https::function:AppendDownloadAssemblyVerified",
+      "en": {
+        "summary": "One independently verified signed S3 range into anonymous held assembly.",
+        "details": "Exact next ETag, total and chain; one explicit call, no automatic loop/replay. Bad range or trust consumes assembly; no credential retention. Final publication separate. Linux x64 target synthetic10 modes."
+      },
+      "zh-CN": {
+        "summary": "独立验证签名 S3 范围，显式追加到匿名持有组装。",
+        "details": "精确下一 ETag、总量和链；一次显式调用，不循环或重放。范围或信任不符终止组装；不保留凭证。最终发布独立。Linux x64目标合成10模式。"
+      }
     }
   ]
 }

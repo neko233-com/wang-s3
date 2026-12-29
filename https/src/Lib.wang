@@ -110,3 +110,13 @@ pub fn ReadDownloadWindowVerified(endpoint:string,trustedName:string,caDer:bytes
     const window=s3.NextDownloadWindow(cursor);if(!window.Ok||window.Complete){return RangeFailure("invalid_download_cursor",false,0);}
     return ReadRangeVerified(cursor.Plan.Host,endpoint,trustedName,caDer,cursor.Plan.Path,window.Start,window.Length,cursor.Plan.ETag,accessKey,secretKey,sessionToken,region,timestamp,timeoutMs);
 }
+
+// One explicit verified range step into an open anonymous assembly. No
+// automatic loop, retry, persistence or secret retention. Invalid range/trust
+// consumes the assembly; caller can inspect its error and start a new one.
+pub fn AppendDownloadAssemblyVerified(endpoint:string,trustedName:string,caDer:bytes,assembly:s3.DownloadAssembly,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->bool{
+    if(!assembly.Ready()){return false;}const cursor=assembly.Cursor();const window=s3.NextDownloadWindow(cursor);
+    if(!window.Ok||window.Complete){return false;}
+    const range=ReadDownloadWindowVerified(endpoint,trustedName,caDer,cursor,accessKey,secretKey,sessionToken,region,timestamp,timeoutMs);
+    return assembly.AppendRange(range);
+}
