@@ -212,3 +212,22 @@ SHA256 `d1322337c2240322c4886d0fcae16546e529c8c2e657bafa1a7172ad20789c62`.
 - 显式独立验证下一签名范围，不自动循环或重放，错误消耗组装；最终发布由调用方 Finish。独立签名TLS合成10/10，4+3字节、外部计算链精确匹配；AArch64宿主 amd64目标执行，不是物理 x64 吞吐，无真实AWS。
 
 Exact fresh v3 cold consumer S3 root+HTTPS ea3e23f62935bc6345b2894054b0919e8fc38d1f, HTTP root+HTTPS ec19cda03c975cf88c085ef19447426253bcdcb7 unchanged. Strict12/540/83, Mac VM no-network Unsupported assembly and closed-step refusal; lock unchanged SHA256 6e366b792175ea0d43f61e6aedf9cdd75b3f00dcd29cbab6f15c4e7d90428997. Installed child API16/14 exact direct entries deterministic EN/ZH Check, provenance inventory f98732d04d60798d68d4d5fad0228c0c64148247c584818cb22ddacc6aed10d6. Cold cache2.0MiB cleaned; actual amd64 target native10/10 separately, not live AWS.
+
+### Stock official provider acceptance driver
+
+The fixture defaults to explicit `CWANG=0`, rejects even empty external TLS
+archive variables, acquires the reviewed source lock separately, and builds
+with empty PATH, clean HOME and only the isolated package cache. The actual
+Wang child receives only CWANG=0 and empty PATH. No fallback, retry or
+archive build is performed; a missing stock provider is a failed/unavailable
+acceptance gate, not a reason to switch mode. `CWANG=1` plus explicitly
+reviewed archive paths selects historical transitional compatibility only.
+Default independent acceptance uses an explicitly reviewed prebuilt Linux
+amd64 peer (`WANG_GATE_PEER` absolute path and `WANG_GATE_PEER_SHA256`); if
+missing, the optional fixture reports unavailable, never silently compiles.
+A maintainer may explicitly select `WANG_GATE_PREPARE_PEER=1` for a separate
+synthetic peer preparation run (no Go dependency downloads). Go/openssl/Docker
+are independent test-driver tools, not Wang application build/runtime
+dependencies; no live cluster.
+Stock provider actual receipt remains separate until verified; all existing
+native TLS results here are historical external-provider results.

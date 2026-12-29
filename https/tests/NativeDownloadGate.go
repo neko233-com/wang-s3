@@ -94,6 +94,9 @@ func runCase(binary string, config *tls.Config, base string, mode string) {
 		ca = "wrong.der"
 	}
 	cmd := exec.Command(binary, mode, listener.Addr().String(), ca)
+	if os.Getenv("CWANG") == "0" {
+		cmd.Env = []string{"CWANG=0", "PATH="}
+	}
 	cmd.Dir = dir
 	require(cmd.Start() == nil)
 	count := 1

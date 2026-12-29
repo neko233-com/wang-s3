@@ -102,6 +102,9 @@ func main() {
 			ca = "wrong.der"
 		}
 		cmd := exec.Command(binary, mode, endpoint, host, ca)
+		if os.Getenv("CWANG") == "0" {
+			cmd.Env = []string{"CWANG=0", "PATH="}
+		}
 		require(cmd.Start() == nil)
 		ops := []string{"init", "part", "complete"}
 		if mode == "abort" {

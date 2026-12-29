@@ -101,6 +101,9 @@ func runCase(binary string, config *tls.Config, base string, mode string) {
 	chain = digest([]byte(fmt.Sprintf("wang-s3-download-chain/1\n%s\n0\n4\n%s\n", chain, digest([]byte{0, 255, 128, 127}))))
 	chain = digest([]byte(fmt.Sprintf("wang-s3-download-chain/1\n%s\n4\n3\n%s\n", chain, digest([]byte{170, 187, 204}))))
 	cmd := exec.Command(binary, mode, listener.Addr().String(), ca, chain)
+	if os.Getenv("CWANG") == "0" {
+		cmd.Env = []string{"CWANG=0", "PATH="}
+	}
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	cmd.Dir = dir

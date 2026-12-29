@@ -210,6 +210,9 @@ func runCase(binary string, config *tls.Config, base string, mode string) {
 	defer listener.Close()
 	tcp := listener.(*net.TCPListener)
 	cmd := exec.Command(binary, mode, listener.Addr().String(), "fixture")
+	if os.Getenv("CWANG") == "0" {
+		cmd.Env = []string{"CWANG=0", "PATH="}
+	}
 	cmd.Dir = dir
 	require(cmd.Start() == nil)
 	ops := []string{"init", "part1", "complete"}
