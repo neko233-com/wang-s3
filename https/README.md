@@ -13,8 +13,8 @@ accessKey,secretKey,sessionToken,region,timestamp,timeoutMs,maxResponseBytes)`
 signs the exact raw path/query/body using root S3. Caller independently
 supplies trusted HTTPS server name and numeric IPv4:port endpoint (same
 port), exact signed HTTP Host, one trusted DER root CA, region and timestamp.
-No DNS or automatic credential lookup. GET/HEAD/PUT/DELETE only; POST refused
-until multipart completion semantics. Use explicitly authorized trusted
+No DNS or automatic credential lookup. Generic GET/HEAD/PUT/DELETE only; POST stays refused there.
+Only explicit typed multipart initiation/complete uses POST. Use explicitly authorized trusted
 deployment credentials only if actual service acceptance has been established;
 tests use synthetic credentials, never log signed headers/token/key.
 The underlying HTTP HTTPS adapter verifies TLS1.3 peer name/SAN/CA and
@@ -44,7 +44,7 @@ https = { git_package = { origin = "https://github.com/neko233-com/wang-http", b
 ```
 
 Install with `wang get . --install s3_https --commit <reviewed same-source S3 SHA>
---install https --commit 10438542735efc1cada32c6839fe6da36e35032d --reachable`.
+--install https --commit ec19cda03c975cf88c085ef19447426253bcdcb7 --reachable`.
 The root S3 declaring lock requires that exact HTTP source. Child deliberately
 does not commit a self-referential future root lock. Do not implicitly change
 pins or install incompatible HTTP child source. Only explicit native
@@ -117,8 +117,8 @@ compiler b0f1664 and archive9bda5bfc; ELF SHA256
 `3d7208c0589eac4f0302e0f6b2b2013a50f292980cf917b20ad5a9804a3d8c8c`.
 20MiB owned scratch cleaned. Repeat exact public cold gate with
 `WANG_S3_NATIVE_PROFILE=multipart` and `scripts/RunNativeGate.sh <pin>`.
-No actual AWS, normal ≥5MiB non-final stream, durable recovery or cleanup
-of concurrent remote parts proved.
+That small-only historical gate did not prove normal ≥5MiB non-final
+stream, durable recovery or cleanup of concurrent remote parts.
 
 Exact public source `ee52473d8e914b2de4e7d5fad4866f4f7e8b0712` cold root+
 HTTPS and HTTP1043854 root+HTTPS installed in fresh own cache (four v3 rows).
@@ -130,3 +130,40 @@ and deterministic anchors; inventory SHA256
 `80b5d4efce177a85557d7dc76287d96c33e8b9728de1c6ba511898ba0695bb65`.
 1.4MiB owned cold scratch removed. Actual TLS11/11 remains separate exact
 source gate; this did not repeat native build.
+
+## Held-file multipart stream (current)
+
+Exact HTTP root+HTTPS source `ec19cda03c975cf88c085ef19447426253bcdcb7`
+adds the independently verified fixed-length PUT writer. Use
+`PlanMultipart`, `OpenMultipartSource(path,plan)`, `InitiateMultipartVerified`,
+then each explicit `UploadMultipartPartVerified(...,state,source,...)` and
+`CompleteMultipartVerified` (or explicit `AbortMultipartVerified`). Always
+`source.Close()` when done, including an independent failure; do not leave
+a live source open. Normal non-final ≥5MiB and final any positive length;
+logical limits 10,000 parts ×5GiB. Actual transport uses 64KiB raw held range
+windows, one signed chained frame at a time, exact fixed encoded length,
+sequential receipt and per-part deadline up to60s. No whole-file buffer, no
+prehash/reopen, no retries/redirect. A size check before and between windows
+and before terminal is **not** an immutable snapshot: same-size in-place
+rewrite cannot be detected; caller owns content version/exclusive policy.
+Any post-head partial/error leaves known upload ID in Unknown, blocks replay
+or abort by that state until independent reconciliation. Successful ETag
+is not a digest; no real AWS, durable checkpoint or concurrent remote cleanup.
+
+Actual Wang1.0.10 compiler SHA256
+`2dcb5f22773f6d4a134db167619eaa9b3b5f58f4fabc22b122f50b03136f3882`,
+strict consumer12 modules/482 functions/75 structs; native Linux x64 Kiri
+TLS1.3 independent Go peer **9/9**: 5MiB non-final + 4-byte final complete
+with all chunk signatures/encoded lengths/ordered ETags verified, small
+stream, explicit abort, source size mismatch, predispatch size change,
+mid-stream truncation (no terminal, Unknown), duplicate ETag, bad CA (no
+HTTP), wrong scope (no upload). Sparse source generated only in disposable
+guest (5MiB+4 logical, four-byte tail), no giant disk fixture. Actual transfer
+5MiB+4, bounded64KiB windows; 20MiB owned cross-link scratch and guest
+fixture roots cleaned. Static ELF SHA256
+`1e10a5bbb3fa5c76f1f633ed9e4fbf6613e9726e06f9b48f6b66fbcf0b07e7fd`;
+TLS archive SHA256 `9bda5bfc1e5182466f9e6c549024d1f9ea379581528a81cf1ae3f8aca7ab0292`.
+Private source handle external direct/reflection/construct refusal and
+reflection listing omission passed. Affected pure multipart VM/native3/3.
+Replay gate `WANG_S3_NATIVE_PROFILE=stream ./scripts/RunNativeGate.sh <pin>`
+uses explicit current HTTP pin and trusted prebuilt native archives.

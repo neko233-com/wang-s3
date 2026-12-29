@@ -86,7 +86,7 @@ func main() {
 	const ns = "http://s3.amazonaws.com/doc/2006-03-01/"
 	const init = `<InitiateMultipartUploadResult xmlns="` + ns + `"><Bucket>fixture</Bucket><Key>空&amp;x</Key><UploadId>a+/=%2F&amp;x</UploadId></InitiateMultipartUploadResult>`
 	const done = `<CompleteMultipartUploadResult xmlns="` + ns + `"><Location>https://wrong.example:9/never</Location><Bucket>fixture</Bucket><Key>空&amp;x</Key><ETag>&quot;combined-1&quot;</ETag></CompleteMultipartUploadResult>`
-	for _, mode := range []string{"complete", "abort", "large_refusal", "init_error", "part_duplicate", "complete_error", "complete_redirect", "complete_truncate", "wrong_ca", "wrong_name", "scope"} {
+	for _, mode := range []string{"complete", "abort", "invalid_plan", "init_error", "part_duplicate", "complete_error", "complete_redirect", "complete_truncate", "wrong_ca", "wrong_name", "scope"} {
 		listener, e := net.Listen("tcp", "127.0.0.1:0")
 		require(e == nil)
 		tcp := listener.(*net.TCPListener)
@@ -113,7 +113,7 @@ func main() {
 		if mode == "part_duplicate" {
 			ops = []string{"init", "part"}
 		}
-		if mode == "large_refusal" || mode == "scope" {
+		if mode == "invalid_plan" || mode == "scope" {
 			ops = nil
 		}
 		for _, op := range ops {

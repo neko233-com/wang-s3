@@ -5,7 +5,7 @@ set -euo pipefail
 umask 077
 script_root="$(cd "$(dirname "$0")/.." && pwd)"
 pin="${1:-}"
-http_pin=10438542735efc1cada32c6839fe6da36e35032d
+http_pin=ec19cda03c975cf88c085ef19447426253bcdcb7
 [[ "$pin" =~ ^[0-9a-f]{40}$ ]] || { echo "usage: $0 <reviewed S3 full commit>"; exit 2; }
 : "${WANG_GATE_COMPILER:?set reviewed compiler absolute path}"
 : "${WANG_TLS_STATIC_ARCHIVE:?set exact trusted archive absolute path}"
@@ -15,7 +15,7 @@ trap 'rm -rf -- "$scratch"' EXIT HUP INT TERM
 mkdir "$scratch/app" "$scratch/run"
 export WANG_HOME="$scratch/cache" GIT_TERMINAL_PROMPT=0
 profile="${WANG_S3_NATIVE_PROFILE:-standard}"
-case "$profile" in standard) fixture=NativeGate;; multipart) fixture=NativeMultipartGate;; *) echo "unsupported gate profile" >&2; exit 2;; esac
+case "$profile" in standard) fixture=NativeGate;; multipart) fixture=NativeMultipartGate;; stream) fixture=NativeStreamGate;; *) echo "unsupported gate profile" >&2; exit 2;; esac
 cp "$script_root/tests/$fixture.wang" "$scratch/app/Main.wang"
 cat > "$scratch/app/wang.toml" <<'MANIFEST'
 [package]

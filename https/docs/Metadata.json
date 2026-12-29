@@ -37,23 +37,23 @@
     {
       "id": "wang-s3-https::function:InitiateMultipartVerified",
       "en": {
-        "summary": "Explicit one-small-final-part initiation over verified native HTTPS.",
-        "details": "Only nonempty≤896KiB, independent trusted endpoint/name/DER CA, no arbitrary POST or retry."
+        "summary": "Explicit checked multipart initiation over verified native HTTPS.",
+        "details": "Valid logical plan, independently trusted endpoint/name/DER CA, no arbitrary POST or retry; caller owns lifecycle."
       },
       "zh-CN": {
-        "summary": "显式经验证原生HTTPS启动单小末段。",
-        "details": "仅非空≤896KiB，独立可信端点/名称/DER CA，无任意POST或重试。"
+        "summary": "经验证原生HTTPS显式启动精确多段上传。",
+        "details": "有效逻辑规划、独立可信端点/名称/DER CA，无任意POST或重试，调用方管理生命周期。"
       }
     },
     {
       "id": "wang-s3-https::function:UploadMultipartFinalVerified",
       "en": {
         "summary": "Send exact known active final part over verified TLS.",
-        "details": "One PUT, exact length/ETag, no hidden retries. Unknown retains upload ID."
+        "details": "One bounded final PUT ≤896KiB, exact length/ETag; use held streaming for normal parts. Unknown retains upload ID."
       },
       "zh-CN": {
         "summary": "经验证TLS发送精确已知活跃末段。",
-        "details": "一次PUT，精确长度/ETag，无隐藏重试，Unknown保留ID。"
+        "details": "一次有界末段PUT≤896KiB、精确长度/ETag，普通分段用持有流式传输；Unknown保留ID。"
       }
     },
     {
@@ -76,6 +76,61 @@
       "zh-CN": {
         "summary": "经验证TLS显式终止已知活跃上传。",
         "details": "一次DELETE，仅精确空HTTP204，不证明并行远端段清除。"
+      }
+    },
+    {
+      "id": "wang-s3-https::class:MultipartSource",
+      "en": {
+        "summary": "Explicit private held source descriptor.",
+        "details": "Caller closes; exact planned size, same descriptor, no immutable in-place content snapshot."
+      },
+      "zh-CN": {
+        "summary": "显式私有持有来源描述符。",
+        "details": "调用方关闭；精确规划大小、同一描述符，不保证原地内容快照。"
+      }
+    },
+    {
+      "id": "wang-s3-https::method:MultipartSource.Ready",
+      "en": {
+        "summary": "Check live source descriptor.",
+        "details": "A subsequent read also verifies current size."
+      },
+      "zh-CN": {
+        "summary": "检查持有来源描述符。",
+        "details": "后续读取仍验证当前大小。"
+      }
+    },
+    {
+      "id": "wang-s3-https::method:MultipartSource.Close",
+      "en": {
+        "summary": "Close the exact owned source once.",
+        "details": "Repeated close fails; no pathname reopen."
+      },
+      "zh-CN": {
+        "summary": "关闭精确持有来源一次。",
+        "details": "重复关闭失败，不重新打开路径。"
+      }
+    },
+    {
+      "id": "wang-s3-https::function:OpenMultipartSource",
+      "en": {
+        "summary": "Open checked held regular source with exact plan length.",
+        "details": "Uses Fs read capability and held descriptor; invalid/missing/changed size refused, no network."
+      },
+      "zh-CN": {
+        "summary": "打开精确规划长度的受检持有普通文件。",
+        "details": "使用Fs读能力及持有描述符，非法/缺失/大小错误拒绝，不联网。"
+      }
+    },
+    {
+      "id": "wang-s3-https::function:UploadMultipartPartVerified",
+      "en": {
+        "summary": "Stream exactly next held source part with verified native TLS.",
+        "details": "Official SigV4 chained 64KiB windows and fixed wire length; exact offset/count; post-head failure unknown, no replay. Closes transport, caller closes source."
+      },
+      "zh-CN": {
+        "summary": "经验证原生TLS流式上传精确下一段。",
+        "details": "官方SigV4 64KiB链式窗口与固定线缆长度、精确偏移计数；头后失败Unknown、不重放，关闭传输，调用方关闭源。"
       }
     }
   ]

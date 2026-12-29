@@ -375,6 +375,7 @@ pub fn MarkMultipartUnknown(state:MultipartState)->MultipartState{if(!validActiv
 
 // Actual transport scope: one nonempty final part only, no unusable large upload creation.
 pub class MultipartWireResult { Ok:bool; Error:string; Status:int64; UnknownOutcome:bool; State:MultipartState; }
+pub fn MultipartPlanValid(plan:MultipartPlan)->bool{return validMultipartPlan(plan);}
 pub fn SmallMultipartEligible(plan:MultipartPlan)->bool{return validMultipartPlan(plan)&&plan.PartCount==1&&plan.TotalSize<=(MaxPayload as int64);}
 fn wireResult(state:MultipartState,status:int64)->MultipartWireResult{return new MultipartWireResult{Ok:state.Ok,Error:state.Error,Status:status,UnknownOutcome:false,State:stateCopy(state,state.Phase,state.ETag)};}
 fn wireFailed(plan:MultipartPlan,state:MultipartState,code:string,status:int64,uncertain:bool)->MultipartWireResult{
@@ -386,25 +387,25 @@ fn wireFailed(plan:MultipartPlan,state:MultipartState,code:string,status:int64,u
 fn xmlMedia(headers:Map<string,string>)->bool{if(!headers.Has("content-type")){return false;}const media=headers.Get("content-type").Split(";").Get(0).Trim().ToLower();return media=="application/xml"||media=="text/xml";}
 // Pure shared receipt adapter. Caller must provide an independently authenticated transport receipt.
 pub fn ResolveMultipartInitiation(plan:MultipartPlan,transportOk:bool,unknown:bool,status:int64,headers:Map<string,string>,data:bytes)->MultipartWireResult{
-    const empty=badMultipartState("not_initiated");if(!SmallMultipartEligible(plan)){return wireFailed(plan,empty,"invalid_small_upload",0,false);}
+    const empty=badMultipartState("not_initiated");if(!validMultipartPlan(plan)){return wireFailed(plan,empty,"invalid_multipart_plan",0,false);}
     if(!transportOk){return wireFailed(plan,empty,"transport_failed",status,unknown);}
     if(!xmlMedia(headers)){return wireFailed(plan,empty,"invalid_initiation_media",status,true);}
     const state=DecodeMultipartInitiation(status,data,plan);if(!state.Ok){return wireFailed(plan,empty,state.Error,status,true);}return wireResult(state,status);
 }
 pub fn ResolveMultipartPart(state:MultipartState,transportOk:bool,unknown:bool,status:int64,headers:Map<string,string>,bodyLength:int32,sentLength:int64)->MultipartWireResult{
-    if(!validActive(state)||!SmallMultipartEligible(state.Plan)){return wireFailed(state.Plan,state,"invalid_small_upload",0,false);}
+    if(!validActive(state)){return wireFailed(state.Plan,state,"invalid_active_upload",0,false);}
     if(!transportOk){return wireFailed(state.Plan,state,"transport_failed",status,unknown);}
     if(!headers.Has("etag")||bodyLength!=0){return wireFailed(state.Plan,state,"invalid_part_receipt",status,true);}
     const result=RecordMultipartPart(state,status,state.Parts.Len()+1,sentLength,headers.Get("etag"));if(!result.Ok){return wireFailed(state.Plan,state,result.Error,status,true);}return wireResult(result,status);
 }
 pub fn ResolveMultipartComplete(state:MultipartState,transportOk:bool,unknown:bool,status:int64,headers:Map<string,string>,data:bytes)->MultipartWireResult{
-    if(!validActive(state)||!SmallMultipartEligible(state.Plan)){return wireFailed(state.Plan,state,"invalid_small_upload",0,false);}
+    if(!validActive(state)){return wireFailed(state.Plan,state,"invalid_active_upload",0,false);}
     if(!transportOk){return wireFailed(state.Plan,state,"transport_failed",status,unknown);}
     if(!xmlMedia(headers)){return wireFailed(state.Plan,state,"invalid_completion_media",status,true);}
     const result=DecodeMultipartComplete(status,data,state);if(!result.Ok){return wireFailed(state.Plan,state,result.Error,status,true);}return wireResult(result,status);
 }
 pub fn ResolveMultipartAbort(state:MultipartState,transportOk:bool,unknown:bool,status:int64,bodyLength:int32)->MultipartWireResult{
-    if(!validActive(state)||!SmallMultipartEligible(state.Plan)){return wireFailed(state.Plan,state,"invalid_small_upload",0,false);}
+    if(!validActive(state)){return wireFailed(state.Plan,state,"invalid_active_upload",0,false);}
     if(!transportOk){return wireFailed(state.Plan,state,"transport_failed",status,unknown);}
     const result=DecodeMultipartAbort(status,bodyLength,state);if(!result.Ok){return wireFailed(state.Plan,state,result.Error,status,true);}return wireResult(result,status);
 }

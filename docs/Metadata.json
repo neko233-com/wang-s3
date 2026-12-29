@@ -411,11 +411,11 @@
     {
       "id": "wang-s3::function:ResolveMultipartPart",
       "en": {
-        "summary": "Resolve exact single final-part receipt.",
+        "summary": "Resolve exact sequential part receipt.",
         "details": "HTTP200 empty body strong ETag, exact sent length; unknown preserves state."
       },
       "zh-CN": {
-        "summary": "处理精确单末段回执。",
+        "summary": "处理精确顺序分段回执。",
         "details": "HTTP200空正文、强ETag及精确发送长度；Unknown保留状态。"
       }
     },
@@ -538,6 +538,61 @@
       "zh-CN": {
         "summary": "纯精确活跃上传下一段分块链。",
         "details": "绑定不透明上传ID、顺序编号和长度，实际回执前不修改上传状态。"
+      }
+    },
+    {
+      "id": "wang-s3::function:MultipartPlanValid",
+      "en": {
+        "summary": "Recheck exact caller-owned multipart geometry.",
+        "details": "Pure plan validation, no network or allocations proportional to object."
+      },
+      "zh-CN": {
+        "summary": "复核精确调用方多段几何。",
+        "details": "纯规划校验，无网络或按对象比例分配。"
+      }
+    },
+    {
+      "id": "wang-s3::method:ChunkSigner.Head",
+      "en": {
+        "summary": "Return independent copied signed request head.",
+        "details": "Sensitive headers; mutating copied map cannot alter internal chain."
+      },
+      "zh-CN": {
+        "summary": "返回独立复制签名请求头。",
+        "details": "敏感头部；修改副本不能改变内部签名链。"
+      }
+    },
+    {
+      "id": "wang-s3::method:ChunkSigner.Next",
+      "en": {
+        "summary": "Sign and consume one exact next 64KiB-or-final window.",
+        "details": "Wrong size leaves chain unchanged; zero terminal only after all decoded bytes."
+      },
+      "zh-CN": {
+        "summary": "签名并消费一个精确64KiB或末段窗口。",
+        "details": "错误长度不改变链，所有解码字节后才允许零终止。"
+      }
+    },
+    {
+      "id": "wang-s3::method:ChunkSigner.Remaining",
+      "en": {
+        "summary": "Exact remaining decoded bytes.",
+        "details": "Signed int64, no wire bytes counted."
+      },
+      "zh-CN": {
+        "summary": "精确剩余解码字节。",
+        "details": "有符号64位，不计线缆元数据。"
+      }
+    },
+    {
+      "id": "wang-s3::method:ChunkSigner.Finished",
+      "en": {
+        "summary": "Check whether signed terminal frame was consumed.",
+        "details": "No further Next allowed."
+      },
+      "zh-CN": {
+        "summary": "检查签名终止帧是否已消费。",
+        "details": "终止后不允许Next。"
       }
     }
   ]

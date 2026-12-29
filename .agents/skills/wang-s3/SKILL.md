@@ -6,7 +6,7 @@ description: Bounded S3 SigV4 signing and diagnostic loopback-only object and ra
 ## Start
 
 Read wang.toml, wang.lock, README.md and src/Lib.wang. Exact root dependency
-wang-http 10438542735efc1cada32c6839fe6da36e35032d; no silent repin.
+wang-http ec19cda03c975cf88c085ef19447426253bcdcb7; no silent repin.
 Canonical const/var, PascalCase, @Test and explicit import.
 
 ## Choose an operation
@@ -58,10 +58,15 @@ and --check; unknown declarations stay structural only.
   `WANG_GATE_COMPILER=wang python3 -B integration/RunMultipartPeer.py`.
 - Verified HTTPS typed small multipart four explicit calls, native synthetic
   11/11; `WANG_S3_NATIVE_PROFILE=multipart` exact public native gate. No
-  generic POST, no automatic repeat, normal large streaming still unsupported.
+  generic POST, no automatic repeat, the small-only historical gate is now superseded by scoped native held streaming.
 - `PrepareChunkedPut` / `PrepareChunkedMultipartPart`: pure official
   aws-chunked 64KiB signer, exact encoded int64 length, terminal zero.
   Requires compiler SHA2dcb5f22 or later verified explicit private fields.
-  Treat owner/signed heads sensitive, never print. No actual stream transport
-  yet. `wang test tests/ChunkedSigner.test.wang --strict -j1` plus `--native`;
+  Treat owner/signed heads sensitive, never print. Pure signer itself performs no I/O. `wang test tests/ChunkedSigner.test.wang --strict -j1` plus `--native`;
   `WANG_GATE_COMPILER=wang python3 -B integration/CheckChunkPrivacy.py`.
+- Current verified HTTPS `OpenMultipartSource`, `UploadMultipartPartVerified`
+  and typed initiation/complete/abort support normal sequential parts; use
+  same held source across all parts, explicitly Close. 64KiB signed windows,
+  exact wire length, per-part deadline≤60s, no replay. Size check not content
+  snapshot. Actual native Linux x64 synthetic9/9, 5MiB+4 transfer; no giant
+  data or live credentials. `WANG_S3_NATIVE_PROFILE=stream` gate.

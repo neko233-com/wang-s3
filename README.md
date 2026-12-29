@@ -3,8 +3,9 @@
 English | [简体中文](README-CN.md) | [API (EN)](docs/api/en/index.html) | [API (中文)](docs/api/zh-CN/index.html)
 
 Bounded S3-compatible request signing and explicit loopback object tooling in
-Wang. This initial stage is an AWS Signature Version 4 implementation and
-independent synthetic HTTP wire proof, **not a production AWS S3 client**.
+Wang. Current root provides SigV4, explicit bounded pages/ranges and pure multipart
+planning; the optional verified Linux x64 HTTPS child has actual held-file
+streaming multipart proof. **Not a live/production AWS S3 sign-off**.
 No AWS account, real credentials, cloud storage or external service is used.
 
 ## API
@@ -62,10 +63,10 @@ s3 = { git = "https://github.com/neko233-com/wang-s3", branch = "main" }
 http = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
 ```
 
-Root HTTP pin `10438542735efc1cada32c6839fe6da36e35032d` is required by
+Root HTTP pin `ec19cda03c975cf88c085ef19447426253bcdcb7` is required by
 the declaring lock. On a fresh checkout, explicit install the exact HTTP
 dependency in the lock-owning project if the shared cache lacks it:
-`wang get . --install http --commit 10438542735efc1cada32c6839fe6da36e35032d --reachable`.
+`wang get . --install http --commit ec19cda03c975cf88c085ef19447426253bcdcb7 --reachable`.
 Install a reviewed S3 root and declaring HTTP pin together in a fresh consumer.
 Do not silently upgrade either or use an arbitrary cache directory.
 
@@ -149,8 +150,8 @@ copy validates caller-provided state, no automatic retries. HTTP200 Error
 or malformed completion is not success; Location ignored. Abort receipt
 204 does not prove concurrent remote parts were removed. Unknown blocks
 more operations until caller reconciliation. Current HTTP payload cap permits
-only ≤896KiB final part; ordinary multi-part large streaming and actual
-mutation transport are not implemented in this stage. Pure VM/native3/3,
+only ≤896KiB final part; ordinary multi-part streaming and actual mutation transport were outside
+that pure-planning stage (see current HTTPS gate below). Pure VM/native3/3,
 48.8TiB logical-only geometry and four-byte payload; strict8/330/59.
 Official limits: https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html
 
@@ -166,7 +167,7 @@ abort, denied large initiation, invalid initiation, duplicate ETag and
 completion HTTP200 Error/redirect/truncate.
 
 Verified native HTTPS small multipart lifecycle actual Linux x64 TLS1.3
-11/11; [scoped receipt](https/README.md). Large streaming remains pending.
+11/11; [scoped receipt](https/README.md). At that small-only proof, normal large streaming was pending.
 
 ### Pure AWS SigV4 streaming signer
 
@@ -183,7 +184,16 @@ Actual Wang1.0.10 compiler SHA256
 (strict8/355/62); official seed/three-chunk vectors incl exact 66,824 wire
 bytes VM/native3/3 each, affected prior signature fixtures5/5 each. External
 direct read, reflective set and reflective construction rejected, reflection
-field list omits key. No actual streaming transport yet; HTTP fixed-length
-held window writer remains separate. Requires compiler with explicit private
+field list omits key. The pure signer stage preceded actual native HTTP
+fixed-length held streaming (current implementation below). Requires compiler with explicit private
 field support (older 1.0.10 snapshot not sufficient).
 Reference: https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sigv4-streaming.html
+
+Current verified HTTPS multipart supports normal held-file streaming with
+exact official SigV4 64KiB chunks, sequential part lifecycle, one explicit
+source handle, no full-buffer or retry. Actual Linux x64 synthetic 9/9,
+5MiB non-final + 4-byte final and exact complete; source size changed before
+and during transfer proves refusal/unknown. See [exact receipt](https/README.md).
+Root HTTP lock upgraded by exact compiler to ec19cda, SHA256
+`916a2d0da77ef27797aecdb06e2fdc415826ef43fd9501d758cb379fc18e8cb0`.
+Root local plaintext stays one small final-part-only diagnostic.

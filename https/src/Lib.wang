@@ -1,5 +1,6 @@
 import s3;
 import https;
+import fs;
 
 fn ObjectFailure(code:string,uncertain:bool,status:int64)->s3.ObjectResult{return new s3.ObjectResult{Ok:false,UnknownOutcome:uncertain,Status:status,Error:code,Data:Bytes.New(0),ETag:""};}
 fn RangeFailure(code:string,uncertain:bool,status:int64)->s3.RangeResult{return new s3.RangeResult{Ok:false,UnknownOutcome:uncertain,Status:status,Error:code,Data:Bytes.New(0),ETag:"",Total:-1,End:-1};}
@@ -38,28 +39,67 @@ pub fn ListObjectsVerified(host:string,endpoint:string,trustedName:string,caDer:
     return s3.ValidateListResponse(reply.Response.Status,reply.Response.Headers,reply.Response.Body,spec);
 }
 
-fn smallHttpsPolicy(plan:s3.MultipartPlan,caDer:bytes,timeoutMs:int32)->bool{return s3.SmallMultipartEligible(plan)&&timeoutMs>=1&&timeoutMs<=60000&&caDer.Len()>=1&&caDer.Len()<=16384;}
+fn multipartHttpsPolicy(plan:s3.MultipartPlan,caDer:bytes,timeoutMs:int32)->bool{return s3.MultipartPlanValid(plan)&&timeoutMs>=1&&timeoutMs<=60000&&caDer.Len()>=1&&caDer.Len()<=16384;}
 pub fn InitiateMultipartVerified(host:string,endpoint:string,trustedName:string,caDer:bytes,plan:s3.MultipartPlan,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->s3.MultipartWireResult{
-    if(!smallHttpsPolicy(plan,caDer,timeoutMs)){return s3.ResolveMultipartInitiation(plan,false,false,0,Map.New(),Bytes.New(0));}
+    if(!multipartHttpsPolicy(plan,caDer,timeoutMs)){return s3.ResolveMultipartInitiation(plan,false,false,0,Map.New(),Bytes.New(0));}
     const prepared=s3.PrepareMultipartInitiation(host,plan,accessKey,secretKey,sessionToken,region,timestamp);if(!prepared.Ok){return s3.ResolveMultipartInitiation(plan,false,false,0,Map.New(),Bytes.New(0));}
     const reply=https.FetchBytesBounded("POST","https://"+host+prepared.Request.Target,prepared.Request.Headers,prepared.Body,endpoint,trustedName,caDer,timeoutMs,131072);
     return s3.ResolveMultipartInitiation(plan,reply.TransportOk,reply.UnknownOutcome,reply.Response.Status,reply.Response.Headers,reply.Response.Body);
 }
 pub fn UploadMultipartFinalVerified(host:string,endpoint:string,trustedName:string,caDer:bytes,state:s3.MultipartState,body:bytes,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->s3.MultipartWireResult{
-    if(!smallHttpsPolicy(state.Plan,caDer,timeoutMs)){return s3.ResolveMultipartPart(state,false,false,0,Map.New(),0,0);}
+    if(!multipartHttpsPolicy(state.Plan,caDer,timeoutMs)){return s3.ResolveMultipartPart(state,false,false,0,Map.New(),0,0);}
     const prepared=s3.PrepareMultipartFinalPart(host,state,body,accessKey,secretKey,sessionToken,region,timestamp);if(!prepared.Ok){return s3.ResolveMultipartPart(state,false,false,0,Map.New(),0,0);}
     const reply=https.FetchBytesBounded("PUT","https://"+host+prepared.Request.Target,prepared.Request.Headers,prepared.Body,endpoint,trustedName,caDer,timeoutMs,131072);
     return s3.ResolveMultipartPart(state,reply.TransportOk,reply.UnknownOutcome,reply.Response.Status,reply.Response.Headers,reply.Response.Body.Len(),body.Len() as int64);
 }
 pub fn CompleteMultipartVerified(host:string,endpoint:string,trustedName:string,caDer:bytes,state:s3.MultipartState,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->s3.MultipartWireResult{
-    if(!smallHttpsPolicy(state.Plan,caDer,timeoutMs)){return s3.ResolveMultipartComplete(state,false,false,0,Map.New(),Bytes.New(0));}
+    if(!multipartHttpsPolicy(state.Plan,caDer,timeoutMs)){return s3.ResolveMultipartComplete(state,false,false,0,Map.New(),Bytes.New(0));}
     const prepared=s3.PrepareMultipartComplete(host,state,accessKey,secretKey,sessionToken,region,timestamp);if(!prepared.Ok){return s3.ResolveMultipartComplete(state,false,false,0,Map.New(),Bytes.New(0));}
     const reply=https.FetchBytesBounded("POST","https://"+host+prepared.Request.Target,prepared.Request.Headers,prepared.Body,endpoint,trustedName,caDer,timeoutMs,131072);
     return s3.ResolveMultipartComplete(state,reply.TransportOk,reply.UnknownOutcome,reply.Response.Status,reply.Response.Headers,reply.Response.Body);
 }
 pub fn AbortMultipartVerified(host:string,endpoint:string,trustedName:string,caDer:bytes,state:s3.MultipartState,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->s3.MultipartWireResult{
-    if(!smallHttpsPolicy(state.Plan,caDer,timeoutMs)){return s3.ResolveMultipartAbort(state,false,false,0,0);}
+    if(!multipartHttpsPolicy(state.Plan,caDer,timeoutMs)){return s3.ResolveMultipartAbort(state,false,false,0,0);}
     const prepared=s3.PrepareMultipartAbort(host,state,accessKey,secretKey,sessionToken,region,timestamp);if(!prepared.Ok){return s3.ResolveMultipartAbort(state,false,false,0,0);}
     const reply=https.FetchBytesBounded("DELETE","https://"+host+prepared.Request.Target,prepared.Request.Headers,prepared.Body,endpoint,trustedName,caDer,timeoutMs,131072);
     return s3.ResolveMultipartAbort(state,reply.TransportOk,reply.UnknownOutcome,reply.Response.Status,reply.Response.Body.Len());
+}
+
+// Caller-owned held source descriptor across sequential multipart parts. No
+// pathname reopen, not an immutable snapshot of in-place file contents.
+pub class MultipartSource {
+    private handle:int64; readonly Size:int64; private readonly valid:bool;
+    pub fn Ready()->bool{return self.valid&&self.handle>0;}
+    fn current()->bool{if(!self.Ready()){return false;}const result=fs.byte_reader_size(self.handle);return Result.IsOk(result)&&Result.UnwrapOr(result,-1 as int64)==self.Size;}
+    fn read(offset:int64,count:int32)->bytes{if(!self.current()||offset<0||count<1||count>65536||offset>self.Size-(count as int64)){return Bytes.New(0);}const result=fs.read_byte_reader_range(self.handle,offset,count as int64);return Result.UnwrapOr(result,Bytes.New(0));}
+    pub fn Close()->bool{if(!self.Ready()){return false;}const handle=self.handle;self.handle=0;const result=fs.close_byte_reader(handle);return Result.IsOk(result)&&Result.UnwrapOr(result,false);}
+}
+fn badSource()->MultipartSource{return new MultipartSource{handle:0,Size:0,valid:false};}
+// Only exact planned length admitted; regular held file and read capability
+// checked by Fs. Caller closes after completion/abort or any independent error.
+pub fn OpenMultipartSource(path:string,plan:s3.MultipartPlan)->MultipartSource{
+    if(!s3.MultipartPlanValid(plan)){return badSource();}const opened=fs.open_byte_reader(path);if(!Result.IsOk(opened)){return badSource();}
+    const handle=Result.UnwrapOr(opened,0 as int64);const size=fs.byte_reader_size(handle);if(!Result.IsOk(size)||Result.UnwrapOr(size,-1 as int64)!=plan.TotalSize){fs.close_byte_reader(handle);return badSource();}
+    return new MultipartSource{handle:handle,Size:plan.TotalSize,valid:true};
+}
+// One exact next part over native verified HTTPS, official chained signatures.
+// Reads one 64KiB held file window at a time, never reopens or allocates total.
+// Caller owns immutable-content/version policy; a size check cannot detect an
+// in-place same-size rewrite. Any post-head source/transport loss is unknown.
+pub fn UploadMultipartPartVerified(host:string,endpoint:string,trustedName:string,caDer:bytes,state:s3.MultipartState,source:MultipartSource,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->s3.MultipartWireResult{
+    if(!multipartHttpsPolicy(state.Plan,caDer,timeoutMs)||!source.Ready()||source.Size!=state.Plan.TotalSize||!source.current()){return s3.ResolveMultipartPart(state,false,false,0,Map.New(),0,0);}
+    const window=s3.MultipartWindow(state.Plan,state.Parts.Len()+1);if(!window.Ok){return s3.ResolveMultipartPart(state,false,false,0,Map.New(),0,0);}
+    const signer=s3.PrepareChunkedMultipartPart(host,state,accessKey,secretKey,sessionToken,region,timestamp);if(!signer.Ok||signer.DecodedLength!=window.Length){return s3.ResolveMultipartPart(state,false,false,0,Map.New(),0,0);}
+    const request=signer.Head();const stream=https.OpenFixedLengthPut("https://"+host+request.Target,request.Headers,signer.EncodedLength,endpoint,trustedName,caDer,timeoutMs,131072);
+    if(!stream.Ready()){return s3.ResolveMultipartPart(state,false,stream.UnknownOutcome(),0,Map.New(),0,0);}
+    var offset=window.Offset;
+    while(signer.Remaining()>0){
+        var count:int32=65536;if(signer.Remaining()<65536){count=signer.Remaining() as int32;}
+        const data=source.read(offset,count);if(data.Len()!=count){stream.Abort();return s3.ResolveMultipartPart(state,false,true,0,Map.New(),0,0);}
+        const frame=signer.Next(data);if(!frame.Ok||!stream.WriteWindow(frame.Wire)){stream.Abort();return s3.ResolveMultipartPart(state,false,true,0,Map.New(),0,0);}
+        offset+=count as int64;
+    }
+    if(!source.current()||offset!=window.Offset+window.Length){stream.Abort();return s3.ResolveMultipartPart(state,false,true,0,Map.New(),0,0);}
+    const terminal=signer.Next(Bytes.New(0));if(!terminal.Ok||!terminal.Final||!stream.WriteWindow(terminal.Wire)){stream.Abort();return s3.ResolveMultipartPart(state,false,true,0,Map.New(),0,0);}
+    const reply=stream.Finish();return s3.ResolveMultipartPart(state,reply.TransportOk,reply.UnknownOutcome,reply.Response.Status,reply.Response.Headers,reply.Response.Body.Len(),window.Length);
 }

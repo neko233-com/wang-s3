@@ -44,3 +44,21 @@ URL域名不匹配派发前拒绝、302无重放、错误/重复ETag、截断。
 `46e89eb2d9070a816f66bdc21f45bd9fd3f88201b7c474f14d67ae23dc38db39`。
 安装子包源码来源API9/7与直接源码逐项一致，确定性锚点通过。
 1.4MiB专属冷目录已清理，未重复原生TLS11/11编译。
+
+## 当前持有文件多段流式上传
+
+使用HTTP精确根及HTTPS ec19cda，`PlanMultipart`、`OpenMultipartSource`、
+`InitiateMultipartVerified`、逐段显式`UploadMultipartPartVerified`、
+`CompleteMultipartVerified`或`AbortMultipartVerified`，结束/失败都显式
+`source.Close()`。非末段至少5MiB，末段正长度，逻辑最多10,000×5GiB。
+同一持有描述符以64KiB窗口读，官方链式签名精确固定线缆长度、
+逐段回执及每段截止≤60s；无全文件缓冲、预哈希、重开路径、重试/跳转。
+发送前、窗口间、零终止前大小校验不等于不可变快照，等长原地改写
+无法检测，调用方管理文件版本；头发送后任何不明确效果保留ID并
+Unknown，禁止重放或终止直到独立对账。ETag非摘要。
+实际Linux x64原生TLS1.3独立Go对端9/9，5MiB非末段+4字节末段完成，
+每签名、线缆长度、有序ETag精确；小流、终止、源长错、发送前变更、
+途中截断无零终止/Unknown、重复ETag、错CA无HTTP、错范围无上传。
+合成稀疏文件5MiB+4逻辑，仅四字节尾部落盘，实际转移5MiB+4；
+专属20MiB交叉构建及guest临时清理。严格12/482/75、私有句柄直读及
+反射拒绝、纯多段VM/Native各3/3。非真实AWS、持久恢复或其他平台证明。
