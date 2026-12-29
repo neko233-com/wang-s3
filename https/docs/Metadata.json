@@ -22,6 +22,17 @@
         "summary": "读取一个已验证签名HTTPS范围窗口。",
         "details": "相同精确1MiB范围及强ETag/If-Match策略；无全对象分配或文件写入；先验证端点名称CA。"
       }
+    },
+    {
+      "id": "wang-s3-https::function:ListObjectsVerified",
+      "en": {
+        "summary": "One signed list page over verified native HTTPS.",
+        "details": "Independent trusted endpoint/name/DER CA, shared strict XML scope, no automatic continuation or retry. Native Linux x64 only verified."
+      },
+      "zh-CN": {
+        "summary": "经验证原生HTTPS的单个签名列表页。",
+        "details": "独立可信端点/名称/DER CA，共享严格XML范围校验，不自动续页或重试。仅原生Linux x64实测。"
+      }
     }
   ]
 }

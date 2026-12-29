@@ -81,7 +81,11 @@ func main() {
 	cert, err := tls.LoadX509KeyPair("server.pem", "server.key")
 	require(err == nil)
 	config := &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS13, MaxVersion: tls.VersionTLS13, NextProtos: []string{"http/1.1"}}
-	for _, mode := range []string{"put", "range", "wrong_ca", "wrong_name", "scope", "redirect", "wrong_etag", "duplicate", "truncate"} {
+	modes := []string{"put", "range", "wrong_ca", "wrong_name", "scope", "redirect", "wrong_etag", "duplicate", "truncate", "list_first", "list_second", "list_wrong_scope", "list_xml_error", "list_redirect", "list_wrong_ca", "list_wrong_name", "list_scope", "list_truncate"}
+	if selected := os.Getenv("WANG_S3_CASES"); selected != "" {
+		modes = strings.Split(selected, ",")
+	}
+	for _, mode := range modes {
 		listener, e := net.Listen("tcp", "127.0.0.1:0")
 		require(e == nil)
 		tcp := listener.(*net.TCPListener)
@@ -89,18 +93,18 @@ func main() {
 		_, port, e := net.SplitHostPort(endpoint)
 		require(e == nil)
 		host := "localhost:" + port
-		if mode == "wrong_name" {
+		if mode == "wrong_name" || mode == "list_wrong_name" {
 			host = "wrong.example:" + port
 		}
 		ca := "ca.der"
-		if mode == "wrong_ca" {
+		if mode == "wrong_ca" || mode == "list_wrong_ca" {
 			ca = "wrong.der"
 		}
 		cmd := exec.Command(binary, mode, endpoint, host, ca)
 		require(cmd.Start() == nil)
 		tcp.SetDeadline(time.Now().Add(2 * time.Second))
 		connection, e := tcp.Accept()
-		if mode == "scope" {
+		if mode == "scope" || mode == "list_scope" {
 			require(e != nil)
 			require(cmd.Wait() == nil)
 			listener.Close()
@@ -111,7 +115,7 @@ func main() {
 		connection.SetDeadline(time.Now().Add(2 * time.Second))
 		secure := tls.Server(connection, config)
 		e = secure.Handshake()
-		if mode == "wrong_ca" || mode == "wrong_name" {
+		if mode == "wrong_ca" || mode == "wrong_name" || mode == "list_wrong_ca" || mode == "list_wrong_name" {
 			// No HTTP application data may arrive on trust/name failure.
 			require(e != nil)
 			connection.Close()
@@ -129,7 +133,34 @@ func main() {
 		require(e == nil && len(body) <= 4)
 		req.Body.Close()
 		signature(req, body)
-		if mode == "put" || mode == "redirect" {
+		if strings.HasPrefix(mode, "list_") {
+			query := "delimiter=%2F&encoding-type=url&list-type=2&max-keys=2&prefix=%E7%A9%BA%2F"
+			if mode == "list_second" {
+				query = "continuation-token=a%2B%2F%3D%252F%26x&" + query
+			}
+			require(req.Method == "GET" && req.RequestURI == "/fixture?"+query && len(body) == 0)
+			base := `<ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/"><Name>fixture</Name><Prefix>%E7%A9%BA%2F</Prefix><Delimiter>%2F</Delimiter><MaxKeys>2</MaxKeys><EncodingType>url</EncodingType>`
+			data := base + `<KeyCount>2</KeyCount><IsTruncated>true</IsTruncated><Contents><Key>%E7%A9%BA%2Fa%2B%25%26</Key><Size>1099511627776</Size><ETag>&quot;v1&quot;</ETag><LastModified>2026-12-29T00:00:00Z</LastModified><StorageClass>STANDARD</StorageClass></Contents><CommonPrefixes><Prefix>%E7%A9%BA%2Fsub%2F</Prefix></CommonPrefixes><NextContinuationToken>a+/=%2F&amp;x</NextContinuationToken></ListBucketResult>`
+			if mode == "list_second" {
+				data = base + `<KeyCount>0</KeyCount><IsTruncated>false</IsTruncated><ContinuationToken>a+/=%2F&amp;x</ContinuationToken></ListBucketResult>`
+			}
+			if mode == "list_wrong_scope" {
+				data = strings.Replace(data, "<Name>fixture</Name>", "<Name>other</Name>", 1)
+			}
+			if mode == "list_xml_error" {
+				data = `<Error><Code>AccessDenied</Code></Error>`
+			}
+			wire := fmt.Sprintf("HTTP/1.1 200 OK\r\nContent-Type: application/xml\r\nContent-Length: %d\r\n\r\n", len(data))
+			if mode == "list_redirect" {
+				wire = "HTTP/1.1 302 Found\r\nLocation: https://wrong.example:9/other\r\nContent-Length: 0\r\n\r\n"
+				data = ""
+			}
+			if mode == "list_truncate" {
+				data = data[:10]
+			}
+			_, e = secure.Write([]byte(wire + data))
+			require(e == nil)
+		} else if mode == "put" || mode == "redirect" {
 			require(req.Method == "PUT" && req.RequestURI == "/bucket/%E7%A9%BA%20%25//object?versionId=a%2Bb" && bytes.Equal(body, []byte{0, 255, 128, 127}))
 			require(req.Header.Get("Content-Type") == "application/octet-stream")
 			wire := "HTTP/1.1 200 OK\r\nETag: \"object-v1\"\r\nContent-Length: 0\r\n\r\n"

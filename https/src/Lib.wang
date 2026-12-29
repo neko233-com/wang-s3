@@ -28,3 +28,12 @@ pub fn ReadRangeVerified(host:string,endpoint:string,trustedName:string,caDer:by
     if(!result.Ok){return RangeFailure(result.Error,false,reply.Response.Status);}
     return new s3.RangeResult{Ok:true,UnknownOutcome:false,Status:206,Error:"",Data:reply.Response.Body,ETag:result.ETag,Total:result.Total,End:result.End};
 }
+
+fn listFailure(code:string,uncertain:bool,status:int64)->s3.ListPage{return new s3.ListPage{Ok:false,Error:code,Status:status,UnknownOutcome:uncertain,Truncated:false,NextToken:"",Objects:List.New(),CommonPrefixes:List.New()};}
+pub fn ListObjectsVerified(host:string,endpoint:string,trustedName:string,caDer:bytes,path:string,spec:s3.ListSpec,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->s3.ListPage{
+    if(timeoutMs<1||timeoutMs>60000||caDer.Len()<1||caDer.Len()>16384){return listFailure("invalid_https_policy",false,0);}
+    const request=s3.PrepareListObjects(host,path,spec,accessKey,secretKey,sessionToken,region,timestamp);if(!request.Ok){return listFailure(request.Error,false,0);}
+    const reply=https.FetchBytesBounded("GET","https://"+host+request.Target,request.Headers,Bytes.New(0),endpoint,trustedName,caDer,timeoutMs,327680);
+    if(!reply.TransportOk){return listFailure("transport_or_trust_failed",reply.UnknownOutcome,reply.Response.Status);}
+    return s3.ValidateListResponse(reply.Response.Status,reply.Response.Headers,reply.Response.Body,spec);
+}

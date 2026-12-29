@@ -132,3 +132,7 @@ Official protocol: https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjec
 Actual Wang 1.0.10 frozen b0f1664 strict8/306/54; VM/native pure 3/3 each and
 independent HMAC HTTP page/continuation/error/scope/media/redirect/truncate
 8/8 each; 1TiB logical metadata only, bounded synthetic XML.
+
+Optional `s3_https.ListObjectsVerified` has separate actual Linux x64 native
+TLS1.3 page gate9/9; see [HTTPS receipt](https/README.md). Root list proof
+remains unchanged.

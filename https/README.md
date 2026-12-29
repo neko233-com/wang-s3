@@ -91,3 +91,14 @@ both anchors and byte-identical Check; provenance inventory
 `bed7cbb4f7b19121035b7cc751eca366780b4689736de1ba29ce325476d7971c`.
 Same exact frozen compiler; no new native runtime execution or archive
 build, no user cache mutation. Owned cold source/cache removed.
+
+`ListObjectsVerified` now shares exact root page signing, media/status/XML
+validation and opaque token scope; same trusted endpoint/name/DER CA, no
+automatic pagination/replay. Actual Linux x64 synthetic TLS1.3/HMAC independent
+Go peer: first+second pages, bucket mismatch, 200 Error XML, redirect, wrong
+CA/name (no HTTP), authority mismatch (no TCP) and truncation **9/9**.
+Strict12 modules/408 functions/64 structs; exact compiler b0f1664 and archive
+9bda5bfc as above; ELF SHA256
+`c73b603fed1980996f50ac9dccc7394c5cd87f86a2fca6d57c91194bc4263cb3`.
+20MiB owned scratch cleaned. Scope is synthetic server, not live AWS.
+Targeted replay via `WANG_S3_CASES=list_first,list_second,list_wrong_scope,list_xml_error,list_redirect,list_wrong_ca,list_wrong_name,list_scope,list_truncate` and existing gate.

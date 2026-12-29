@@ -9,6 +9,14 @@ const Region:string="us-east-1";
 fn main(){
     const args=Os.Args();AssertEq(args.Len(),4);const mode=args[0];const endpoint=args[1];const host=args[2];const ca=Crypto.HexDecodeBytes(fs.read_bytes(args[3]));
     var name="localhost";if(mode=="wrong_name"){name="wrong.example";}
+    if(mode.StartsWith("list_")){
+        const spec=new s3.ListSpec{Bucket:"fixture",Prefix:"空/",Delimiter:"/",Token:"",MaxKeys:2};if(mode=="list_second"){spec.Token="a+/=%2F&x";}
+        if(mode=="list_wrong_name"){name="wrong.example";}if(mode=="list_scope"){name="different.example";}
+        const page=s3_https.ListObjectsVerified(host,endpoint,name,ca,"/fixture",spec,Access,Secret,Token,Region,Date,1000);
+        if(mode=="list_first"){Assert(page.Ok&&page.Truncated);AssertEq(page.NextToken,"a+/=%2F&x");AssertEq(page.Objects.Get(0).Size,1099511627776);AssertEq(page.Objects.Get(0).Key,"空/a+%&");AssertEq(page.CommonPrefixes.Get(0),"空/sub/");}
+        else if(mode=="list_second"){Assert(page.Ok&&!page.Truncated);AssertEq(page.NextToken,"");AssertEq(page.Objects.Len(),0);}
+        else{Assert(!page.Ok&&page.Objects.Len()==0&&page.CommonPrefixes.Len()==0);if(mode=="list_truncate"){Assert(page.UnknownOutcome);}else{Assert(!page.UnknownOutcome);}}return;
+    }
     if(mode=="put"||mode=="wrong_ca"||mode=="wrong_name"||mode=="scope"||mode=="redirect"){
         const query:List<s3.QueryParameter> = List.New();query.Push(s3.Query("versionId","a+b"));
         const headers:Map<string,string> = Map.New();headers.Set("Content-Type","application/octet-stream");

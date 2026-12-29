@@ -44,3 +44,5 @@ and --check; unknown declarations stay structural only.
   `wang test tests/ListObjects.test.wang --strict -j 1` plus `--native`;
   `WANG_GATE_COMPILER=wang python3 -B integration/RunListPeer.py`.
   Only synthetic loopback; HTTPS typed page gate is separate.
+- `s3_https.ListObjectsVerified`: same bounded page and independent TLS
+  trust; Linux x64 actual synthetic 9/9. No arbitrary external plaintext.

@@ -56,4 +56,4 @@ openssl x509 -in ca.pem -outform DER -out ca.der
 openssl x509 -in wrong.pem -outform DER -out wrong.der
 rm ca.key ca.pem wrong.key wrong.pem server.csr server.ext
 [[ -z "$(docker --context kiri ps -q)" ]];sleep 2;[[ -z "$(docker --context kiri ps -q)" ]]
-docker --context kiri run --rm --pull=never --platform linux/amd64 --network none --memory 256m --cpus 1 --pids-limit 128 --mount type=bind,src="$scratch/run",dst=/bench,readonly --workdir /bench ubuntu:24.04 timeout -k 3s 35s /bench/peer /bench/client/wang-s3-https-gate
+docker --context kiri run --rm --pull=never --platform linux/amd64 --network none --memory 256m --cpus 1 --pids-limit 128 -e WANG_S3_CASES="${WANG_S3_CASES:-}" --mount type=bind,src="$scratch/run",dst=/bench,readonly --workdir /bench ubuntu:24.04 timeout -k 3s 35s /bench/peer /bench/client/wang-s3-https-gate

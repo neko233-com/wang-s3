@@ -7,7 +7,8 @@
 - [x] Optional verified Linux x64 native TLS adapter with separately trusted endpoint/name/CA and no plaintext fallback; independent actual TLS synthetic endpoint.
 - [x] Exact same-snapshot public cold child installation and source-provenance API proof (four-row v3 lock unchanged).
 - [x] Typed ListObjectsV2 constrained XML, bounded explicit pagination and status/error envelope refusal; five predefined entities only, actual synthetic signed loopback.
-- [ ] Typed ListObjectsV2 native HTTPS reuse and actual TLS page gate; extended XML schema compatibility.
+- [x] Typed ListObjectsV2 native HTTPS reuse and actual TLS page gate.
+- [ ] Extended ListObjectsV2 XML compatibility (Owner/checksum/other optional fields, directory buckets).
 - [ ] Multipart initiation, signed part upload, complete/abort with exact ETag and 200-with-error parsing; no hidden retry/orchestration or huge file tests.
 - [ ] Streaming file integration and resumable checkpoints, bounded byte memory, explicit verified transport and object identity; lifecycle cleanup under caller policy.
 - [ ] Actual compatible S3 service integration using disposable isolated credentials/storage if available; no real user bucket or cloud spend.

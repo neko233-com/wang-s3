@@ -43,3 +43,6 @@ TLS、Windows/Linux原生执行、multipart、ListObjectsV2、吞吐量。
 计数、媒体类型、令牌重复及精确64位大小。无自动分页、快照、真实AWS、
 目录桶、远程明文；签名请求目标长度进一步限制令牌。严格8/306/54，
 纯VM/Native各3/3，独立HMAC报文各8/8，仅1TiB逻辑元数据。
+
+可选 `s3_https.ListObjectsVerified` 实际 Linux x64 TLS1.3 分页验收9/9，
+参见[HTTPS验收](https/README-CN.md)，根包范围不变。
