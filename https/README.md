@@ -198,3 +198,12 @@ archive9bda5bfc; strict12 modules/522 functions/81 structs, ELF SHA256
 20MiB owned cross-link scratch and tiny guest files removed.
 `WANG_S3_NATIVE_PROFILE=download ./scripts/RunNativeGate.sh <pin>` actual
 scoped native gate, no giant disk or cloud credentials.
+
+Exact current download source `517078f74860ebd267782fb01b676279792a8d9a`
+root+HTTPS and HTTP `ec19cda03c975cf88c085ef19447426253bcdcb7` root+HTTPS
+cold v3 four rows, strict12/522/81, actual VM no-network range preflight.
+Lock unchanged SHA256
+`6c355d92ece65e63e8b446c221bd233f2a7471a70d4e2177b62f8c26ec30e533`.
+Installed child API15/13 matches direct deterministic EN/ZH, provenance
+SHA256 `d1322337c2240322c4886d0fcae16546e529c8c2e657bafa1a7172ad20789c62`.
+1.9MiB owned cold scratch removed, native7/7 remains separate actual proof.

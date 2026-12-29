@@ -21,3 +21,4 @@
 - [ ] Final native Windows x64/Linux x64 acceptance, no claim before evidence.
 - [x] Exact public small multipart HTTPS same-source four-row cold install and checked child API provenance, lock unchanged; actual TLS gate separate.
 - [x] Exact public streaming S3+HTTP root/child v3 cold acquisition, both installed API source-provenance projections and unchanged lock; actual native separate.
+- [x] Exact current resumable verified download same-source four-row cold graph, installed child APIs and unchanged lock.
