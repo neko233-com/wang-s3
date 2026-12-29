@@ -15,7 +15,7 @@ trap 'rm -rf -- "$scratch"' EXIT HUP INT TERM
 mkdir "$scratch/app" "$scratch/run"
 export WANG_HOME="$scratch/cache" GIT_TERMINAL_PROMPT=0
 profile="${WANG_S3_NATIVE_PROFILE:-standard}"
-case "$profile" in standard) fixture=NativeGate;; multipart) fixture=NativeMultipartGate;; stream) fixture=NativeStreamGate;; *) echo "unsupported gate profile" >&2; exit 2;; esac
+case "$profile" in standard) fixture=NativeGate;; multipart) fixture=NativeMultipartGate;; stream) fixture=NativeStreamGate;; download) fixture=NativeDownloadGate;; *) echo "unsupported gate profile" >&2; exit 2;; esac
 cp "$script_root/tests/$fixture.wang" "$scratch/app/Main.wang"
 cat > "$scratch/app/wang.toml" <<'MANIFEST'
 [package]

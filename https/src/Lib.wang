@@ -103,3 +103,10 @@ pub fn UploadMultipartPartVerified(host:string,endpoint:string,trustedName:strin
     const terminal=signer.Next(Bytes.New(0));if(!terminal.Ok||!terminal.Final||!stream.WriteWindow(terminal.Wire)){stream.Abort();return s3.ResolveMultipartPart(state,false,true,0,Map.New(),0,0);}
     const reply=stream.Finish();return s3.ResolveMultipartPart(state,reply.TransportOk,reply.UnknownOutcome,reply.Response.Status,reply.Response.Headers,reply.Response.Body.Len(),window.Length);
 }
+
+// One explicit verified next range. Caller separately proposes and publishes
+// immutable segment/checkpoint; exact ETag and scope remain cursor-bound.
+pub fn ReadDownloadWindowVerified(endpoint:string,trustedName:string,caDer:bytes,cursor:s3.DownloadCursor,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->s3.RangeResult{
+    const window=s3.NextDownloadWindow(cursor);if(!window.Ok||window.Complete){return RangeFailure("invalid_download_cursor",false,0);}
+    return ReadRangeVerified(cursor.Plan.Host,endpoint,trustedName,caDer,cursor.Plan.Path,window.Start,window.Length,cursor.Plan.ETag,accessKey,secretKey,sessionToken,region,timestamp,timeoutMs);
+}

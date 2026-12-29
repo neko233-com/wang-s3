@@ -34,3 +34,8 @@ rebuild. Prior exact receipt in README. Child API docs in docs/api.
 - Current exact root+child source ee0843d, HTTP ec19cda; cold v3 four rows,
   lock ca082216 unchanged, strict12/482/75, installed child API14/12 matches
   direct source. Read full SHA receipt in README.
+- `ReadDownloadWindowVerified`: one exact cursor-bound signed range,
+  independent TLS trust; propose and publish/reconcile immutable segment
+  and checkpoint separately via root APIs. No automatic advancement,
+  overwrite/replay/whole-file assembly. Native Linux x64 synthetic7/7,
+  two tiny windows and 1TiB logical offset three bytes. `WANG_S3_NATIVE_PROFILE=download`.

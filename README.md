@@ -221,3 +221,7 @@ millions of tiny segments by default. Actual strict9/482/78, pure VM/native2/2
 (two windows, tamper, 1TiB logical high offset) and native+VM owned storage
 fixture no-overwrite, occupied mismatch, crash reconciliation, invalid UTF8
 checkpoint and segment tamper refusal, 20KiB scratch per lane cleaned.
+
+Verified native HTTPS resumable windows now actual Linux x64 TLS1.3
+7/7, including two tiny persisted/reconciled windows, logical high offset
+and wrong ETag/total/occupied refusal; [receipt](https/README.md).

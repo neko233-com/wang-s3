@@ -177,3 +177,24 @@ Installed S3 child API14/12 matches direct and deterministic EN/ZH Check;
 provenance SHA256 `9a218cc40d4cd8977e293ef5f00a2e3be6e558a950bc83a5043088ab15890ca5`.
 HTTP child20/10 likewise matched. 1.6MiB owned scratch removed; actual
 streaming native9/9 remains separate source proof, no repeat native build.
+
+## Verified resumable download windows
+
+`ReadDownloadWindowVerified(endpoint,trustedName,caDer,cursor,...)` performs
+one signed HTTPS range with exact cursor host/path/ETag and independent
+trusted endpoint/name/CA. Caller separately `ProposeDownloadWindow`,
+`PublishDownloadSegment` / explicit exact reconciliation and
+`PublishDownloadCheckpoint` / explicit exact reconciliation. No auto
+advance, retry, overwriting, scan or whole-file assembly. Checkpoint
+digest must be independently trusted, not a signature or history audit;
+separate publications not an atomic pair or power-loss guarantee.
+Actual native Linux x64 Kiri TLS1.3 independent HMAC **7/7**: two real
+4+3-byte windows persisted and restored/reconciled, 1TiB logical offset
+three actual bytes (external trusted synthetic prior receipt, no preceding
+file/history), changed ETag/total with no files, occupied wrong bytes
+unchanged, wrong CA no HTTP, wrong scope no TCP. Exact compiler2dcb5f and
+archive9bda5bfc; strict12 modules/522 functions/81 structs, ELF SHA256
+`4be3ec5b6eece7b9e93d81240fe18bd0081ee92840f37b7b5a291e51da86daea`.
+20MiB owned cross-link scratch and tiny guest files removed.
+`WANG_S3_NATIVE_PROFILE=download ./scripts/RunNativeGate.sh <pin>` actual
+scoped native gate, no giant disk or cloud credentials.

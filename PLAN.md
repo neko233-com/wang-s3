@@ -15,7 +15,7 @@
 - [x] Pure official aws-chunked bounded seed/chained signature, exact int64 encoded lengths and private owner state; actual golden VM/native and negative privacy gates.
 - [x] Normal multipart >=5MiB non-final and final held-file verified native Linux x64 streaming, exact chained signature/fixed wire length, explicit failure and real synthetic 5MiB+4, no giant disk.
 - [x] Bounded resumable download cursor and exact immutable segment/checkpoint no-replace publication plus explicit reconciliation; actual Mac VM/native tiny storage, high offset logical.
-- [ ] Actual verified HTTPS two-window download with storage/reconciliation and changed ETag no advancement.
+- [x] Actual verified HTTPS two-window download with storage/reconciliation, logical high offset, changed ETag/total/occupied/trust refusal; native Linux x64 synthetic.
 - [ ] Held direct-to-file bounded writer/no-replace finalization across targets; durable full object recovery and concurrent cleanup under caller policy.
 - [ ] Actual compatible S3 service integration using disposable isolated credentials/storage if available; no real user bucket or cloud spend.
 - [ ] Final native Windows x64/Linux x64 acceptance, no claim before evidence.

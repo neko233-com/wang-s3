@@ -77,3 +77,6 @@ and --check; unknown declarations stay structural only.
   delete; prior checkpoint retained, expected digest independently trusted.
   No dual-file atomicity or giant assembly. `tests/DownloadCursor.test.wang`
   VM/native and `integration/RunDownloadStorage.py` owned tiny fixture.
+- `s3_https.ReadDownloadWindowVerified`: explicit next trusted range, no
+  disk/advance; use separate segment/checkpoint publications and explicit
+  reconciliation. Actual Linux x64 synthetic7/7. `WANG_S3_NATIVE_PROFILE=download`.

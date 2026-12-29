@@ -132,6 +132,17 @@
         "summary": "经验证原生TLS流式上传精确下一段。",
         "details": "官方SigV4 64KiB链式窗口与固定线缆长度、精确偏移计数；头后失败Unknown、不重放，关闭传输，调用方关闭源。"
       }
+    },
+    {
+      "id": "wang-s3-https::function:ReadDownloadWindowVerified",
+      "en": {
+        "summary": "Read exact next checkpoint range over independently verified HTTPS.",
+        "details": "Cursor binds host/path/strong ETag/int64 offset; one bounded request, no disk or automatic advancement/replay. Caller validates proposal and publishes separately."
+      },
+      "zh-CN": {
+        "summary": "经独立验证HTTPS读取精确下一检查点范围。",
+        "details": "游标绑定主机/路径/强ETag/64位偏移；单次有界请求，不写盘、自动推进或重放；调用方验证提案并独立发布。"
+      }
     }
   ]
 }
