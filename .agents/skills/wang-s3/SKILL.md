@@ -83,3 +83,11 @@ and --check; unknown declarations stay structural only.
 
 - Optional Linux x64 anonymous held direct assembly: `OpenDownloadAssembly(plan,destination)`, explicit `AppendRange(checkedRange)` or `AppendSegment(directory,checkedProposal)`, `Cursor()`, `Finish(expectedChain)` or `Abort()`. Existing private parent, exact ETag/size/window chain, <=1MiB windows, no whole-file allocation, no file visible until atomic exclusive publication. Caller must supply authentic checked range and trusted expected chain (not server checksum); saved segment reread via held size+SHA, mismatched window consumes writer. No overwrite/replay, no crash-resume for anonymous file (persisted segment/checkpoint path remains separate). Inspect Committed/VisibilityKnown/PathStable/Durable independently; tmpfs durable=false, never replay unknown/committed. Requires Wang511243f6 or later verified held-writer support; Mac/Win Unsupported. Actual unprivileged Linux amd64 ELF bace3841cb554155df589f161735f83e7587f9f58afa0b302b0ecdba6dd94dda on Kiri AArch64 Docker28.0.0 via amd64 target execution (not physical x64 throughput), UID65534 CapEff0, synthetic7B direct/saved chain exact, occupied/partial/stale/tamper unchanged, 1TiB logical open+abort no allocation. Fixture `integration/DownloadAssembly.wang`. No real AWS or giant data.
 - 可选 Linux x64 匿名持有文件组装：显式范围或已校验分段，精确 ETag/长度/链；每窗口<=1MiB、不可见临时文件、不覆盖或重放，提交标记独立。匿名文件不支持崩溃恢复，既有持久化分段方案独立。普通UID实际7字节及1TiB逻辑打开/终止；AArch64宿主 amd64目标执行，非实体 x64 吞吐。
+
+<!-- wang-cwang-policy:v1 -->
+## Native dependency policy
+
+- Default validation is explicit `CWANG=0`. Prefer `CWANG=0 wang check .` and only the affected VM/WBC or supported stock native tests. Keep normal Wang packages free of unnecessary system toolchain/library dependencies.
+- Never silently set `CWANG=1` or retry using a hosted toolchain after a stock failure. Unset transitional behavior or a link-only artifact is not proof of stock native execution. Report unsupported targets and actual gaps honestly.
+- `CWANG=1` is restricted to an explicitly selected, separately documented external C/native-adapter build (such as a reviewed TLS archive or FFI); it is not the normal/default validation gate. Preserve exact dependency pins and do not broaden runtime/platform claims.
+<!-- /wang-cwang-policy:v1 -->

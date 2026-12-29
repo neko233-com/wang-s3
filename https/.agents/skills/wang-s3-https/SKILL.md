@@ -44,3 +44,12 @@ rebuild. Prior exact receipt in README. Child API docs in docs/api.
 - 显式独立验证下一签名范围，不自动循环或重放，错误消耗组装；最终发布由调用方 Finish。独立签名TLS合成10/10，4+3字节、外部计算链精确匹配；AArch64宿主 amd64目标执行，不是物理 x64 吞吐，无真实AWS。
 
 Exact fresh v3 cold consumer S3 root+HTTPS ea3e23f62935bc6345b2894054b0919e8fc38d1f, HTTP root+HTTPS ec19cda03c975cf88c085ef19447426253bcdcb7 unchanged. Strict12/540/83, Mac VM no-network Unsupported assembly and closed-step refusal; lock unchanged SHA256 6e366b792175ea0d43f61e6aedf9cdd75b3f00dcd29cbab6f15c4e7d90428997. Installed child API16/14 exact direct entries deterministic EN/ZH Check, provenance inventory f98732d04d60798d68d4d5fad0228c0c64148247c584818cb22ddacc6aed10d6. Cold cache2.0MiB cleaned; actual amd64 target native10/10 separately, not live AWS.
+
+<!-- wang-cwang-policy:v1 -->
+## Native dependency policy
+
+- Default validation is explicit `CWANG=0`. Prefer `CWANG=0 wang check .` and only the affected VM/WBC or supported stock native tests. Keep normal Wang packages free of unnecessary system toolchain/library dependencies.
+- Never silently set `CWANG=1` or retry using a hosted toolchain after a stock failure. Unset transitional behavior or a link-only artifact is not proof of stock native execution. Report unsupported targets and actual gaps honestly.
+- `CWANG=1` is restricted to an explicitly selected, separately documented external C/native-adapter build (such as a reviewed TLS archive or FFI); it is not the normal/default validation gate. Preserve exact dependency pins and do not broaden runtime/platform claims.
+- This optional native adapter requires explicit `CWANG=1` and the exact reviewed external archive for its targeted native gate. Keep pure/source checks at `CWANG=0` where supported; do not claim stock native, VM/WBC TLS or unstaged platforms.
+<!-- /wang-cwang-policy:v1 -->
