@@ -167,3 +167,13 @@ Private source handle external direct/reflection/construct refusal and
 reflection listing omission passed. Affected pure multipart VM/native3/3.
 Replay gate `WANG_S3_NATIVE_PROFILE=stream ./scripts/RunNativeGate.sh <pin>`
 uses explicit current HTTP pin and trusted prebuilt native archives.
+
+Exact public streaming source `ee0843d3d3a5611a3792752276232f3e6ba06da3`
+and HTTP `ec19cda03c975cf88c085ef19447426253bcdcb7` root+HTTPS cold installed
+four v3 rows, strict12/482/75, actual VM no-network missing-source and invalid
+transport preflight. Lock unchanged SHA256
+`ca082216f73545c5d8c29b5b3940485448320063733a13a26b1c79eb5abb8dca`.
+Installed S3 child API14/12 matches direct and deterministic EN/ZH Check;
+provenance SHA256 `9a218cc40d4cd8977e293ef5f00a2e3be6e558a950bc83a5043088ab15890ca5`.
+HTTP child20/10 likewise matched. 1.6MiB owned scratch removed; actual
+streaming native9/9 remains separate source proof, no repeat native build.
