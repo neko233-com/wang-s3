@@ -587,3 +587,64 @@ pub fn ReadDownloadWindowLocal(endpoint:string,cursor:DownloadCursor,accessKey:s
     const window=NextDownloadWindow(cursor);if(!window.Ok||window.Complete||cursor.Plan.Host!=endpoint){return RangeFailure("invalid_download_cursor",false,0);}
     return ReadRangeLocal(endpoint,cursor.Plan.Path,window.Start,window.Length,cursor.Plan.ETag,accessKey,secretKey,sessionToken,region,timestamp,timeoutMs);
 }
+
+// Optional Linux anonymous held assembly. Unlike persisted immutable segment
+// checkpoints this is one consumptive in-process writer, not crash-resumable.
+pub class DownloadAssemblyReceipt { readonly Ok:bool; readonly Error:string; readonly Committed:bool; readonly VisibilityKnown:bool; readonly PathStable:bool; readonly Durable:bool; readonly AcceptedBytes:int64; readonly Chain:string; }
+fn assemblyReceipt(ok:bool,error:string,committed:bool,known:bool,stable:bool,durable:bool,accepted:int64,chain:string)->DownloadAssemblyReceipt{
+    return new DownloadAssemblyReceipt{Ok:ok,Error:error,Committed:committed,VisibilityKnown:known,PathStable:stable,Durable:durable,AcceptedBytes:accepted,Chain:chain};
+}
+pub class DownloadAssembly {
+    private handle:int64; private cursor:DownloadCursor; private phase:string; private error:string;
+    pub fn Ready()->bool{return self.phase=="Open"&&self.handle>0;}
+    pub fn Error()->string{return self.error;}
+    pub fn Cursor()->DownloadCursor{if(!self.Ready()){return badCursor("assembly_not_open");}return makeCursor(self.cursor.Plan,self.cursor.NextOffset,self.cursor.Chain);}
+    fn fail(code:string){if(self.Ready()){fs.abort_byte_writer(self.handle);}self.handle=0;self.phase="Failed";self.error=code;}
+    fn appendProposal(proposal:DownloadProposal,data:bytes)->bool{
+        if(!self.Ready()){return false;}
+        if(!validProposal(self.cursor,proposal)||data.Len()!=proposal.Length||Crypto.Sha256Hex(Crypto.HexEncode(data))!=proposal.DataSha256){self.fail("invalid_assembly_window");return false;}
+        const written=fs.append_byte_writer(self.handle,self.cursor.NextOffset,data);
+        if(!Result.IsOk(written)||Result.UnwrapOr(written,-1 as int64)!=proposal.NextOffset){self.fail("held_write_failed");return false;}
+        self.cursor=makeCursor(self.cursor.Plan,proposal.NextOffset,proposal.AfterChain);return true;
+    }
+    // Caller must provide a checked/authentic range receipt. The HTTPS helper
+    // actually constructs that receipt; fabricated caller data is not remote proof.
+    pub fn AppendRange(range:RangeResult)->bool{
+        if(!self.Ready()){return false;}const proposal=ProposeDownloadWindow(self.cursor,range);
+        if(!proposal.Ok){self.fail(proposal.Error);return false;}
+        return self.appendProposal(proposal,range.Data);
+    }
+    // Assemble from one previously persisted exact proposal/segment; held
+    // reader verifies actual size and digest, never trusts a pathname receipt.
+    pub fn AppendSegment(directory:string,proposal:DownloadProposal)->bool{
+        if(!self.Ready()){return false;}
+        if(!safeDirectory(directory)||!validProposal(self.cursor,proposal)){self.fail("invalid_assembly_segment");return false;}
+        const data=readExactDownloadFile(segmentPath(directory,proposal),proposal.Length);
+        return self.appendProposal(proposal,data);
+    }
+    pub fn Abort()->bool{
+        if(!self.Ready()){return false;}const closed=fs.abort_byte_writer(self.handle);self.handle=0;self.phase="Aborted";self.error="aborted";
+        return Result.IsOk(closed)&&Result.UnwrapOr(closed,false);
+    }
+    // Require exact caller-expected final chain. This is a window digest chain,
+    // not an S3 content checksum or server authentication. Consume once.
+    pub fn Finish(expectedChain:string)->DownloadAssemblyReceipt{
+        if(!self.Ready()){return assemblyReceipt(false,"assembly_not_open",false,false,false,false,0,"");}
+        const window=NextDownloadWindow(self.cursor);const chain=self.cursor.Chain;
+        if(!window.Ok||!window.Complete||!hashShape(expectedChain)||chain!=expectedChain){self.fail("assembly_incomplete_or_chain_mismatch");return assemblyReceipt(false,self.error,false,true,false,false,0,chain);}
+        const handle=self.handle;self.handle=0;self.phase="Finished";
+        const reply=fs.commit_byte_writer(handle);
+        if(!Json.AsBool(Json.Get(reply,"ok"))){self.error=Json.AsString(Json.Get(reply,"kind"));return assemblyReceipt(false,self.error,false,true,false,false,0,chain);}
+        const value=Json.Get(reply,"value");
+        if(Json.Type(value)!="object"||Json.Len(value)!=6||Json.Type(Json.Get(value,"committed"))!="bool"||Json.Type(Json.Get(value,"visibilityKnown"))!="bool"||Json.Type(Json.Get(value,"pathStable"))!="bool"||Json.Type(Json.Get(value,"durable"))!="bool"||Json.Type(Json.Get(value,"acceptedBytes"))!="string"||Json.Type(Json.Get(value,"warning"))!="string"){self.error="invalid_publication_receipt";return assemblyReceipt(false,self.error,false,false,false,false,0,chain);}
+        const committed=Json.AsBool(Json.Get(value,"committed"));const known=Json.AsBool(Json.Get(value,"visibilityKnown"));const stable=Json.AsBool(Json.Get(value,"pathStable"));const durable=Json.AsBool(Json.Get(value,"durable"));const accepted=ParseDecimal(Json.AsString(Json.Get(value,"acceptedBytes")));self.error=Json.AsString(Json.Get(value,"warning"));
+        if((committed&&(!known||accepted!=self.cursor.Plan.Total))||(!committed&&(stable||durable||accepted!=0))){self.error="invalid_publication_receipt";return assemblyReceipt(false,self.error,committed,false,false,false,0,chain);}
+        return assemblyReceipt(committed&&known&&stable,self.error,committed,known,stable,durable,accepted,chain);
+    }
+}
+pub fn OpenDownloadAssembly(plan:DownloadPlan,destination:string)->DownloadAssembly{
+    const cursor=BeginDownload(plan);if(!cursor.Ok){return new DownloadAssembly{handle:0,cursor:cursor,phase:"Failed",error:cursor.Error};}
+    const opened=fs.open_new_byte_writer(destination,plan.Total);
+    if(!Result.IsOk(opened)){return new DownloadAssembly{handle:0,cursor:cursor,phase:"Failed",error:Result.ErrorOr(opened,"held_open_failed")};}
+    return new DownloadAssembly{handle:Result.UnwrapOr(opened,0 as int64),cursor:cursor,phase:"Open",error:""};
+}

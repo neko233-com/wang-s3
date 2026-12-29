@@ -836,6 +836,116 @@
         "summary": "读取一个精确本机诊断窗口。",
         "details": "仅合成回环，签名强If-Match，不自动推进持久化或真实凭据。"
       }
+    },
+    {
+      "id": "wang-s3::class:DownloadAssemblyReceipt",
+      "en": {
+        "summary": "Consumptive anonymous-file finalization receipt.",
+        "details": "Committed/VisibilityKnown/PathStable/Durable separate; accepted exact int64; no retry on unknown or committed."
+      },
+      "zh-CN": {
+        "summary": "消费式匿名文件发布回执。",
+        "details": "Committed/VisibilityKnown/PathStable/Durable 独立；已接收精确 int64；未知或已发布不重试。"
+      }
+    },
+    {
+      "id": "wang-s3::class:DownloadAssembly",
+      "en": {
+        "summary": "Single-owner anonymous held download assembly.",
+        "details": "Linux x64 only; no crash resume/name stage, explicit Abort or Finish. No S3 server checksum claim."
+      },
+      "zh-CN": {
+        "summary": "单所有者匿名持有下载组装。",
+        "details": "仅 Linux x64；无崩溃恢复或命名临时文件，显式 Abort/Finish，不宣称服务端校验。"
+      }
+    },
+    {
+      "id": "wang-s3::function:OpenDownloadAssembly",
+      "en": {
+        "summary": "Open new-only held assembly for exact checked plan.",
+        "details": "Private caller-owned existing parent, source/ETag/total/window identity bound; no payload allocation on open."
+      },
+      "zh-CN": {
+        "summary": "为精确已检查计划打开不覆盖持有组装。",
+        "details": "已有调用方私有父目录；来源/ETag/总长度/窗口身份绑定；打开不分配正文。"
+      }
+    },
+    {
+      "id": "wang-s3::method:DownloadAssembly.Ready",
+      "en": {
+        "summary": "Whether the assembly is open.",
+        "details": "False after abort, failure or finish."
+      },
+      "zh-CN": {
+        "summary": "组装是否打开。",
+        "details": "终止、失败或完成后为 false。"
+      }
+    },
+    {
+      "id": "wang-s3::method:DownloadAssembly.Cursor",
+      "en": {
+        "summary": "Copy current checked cursor.",
+        "details": "Advances only after exact held window write; invalid if closed."
+      },
+      "zh-CN": {
+        "summary": "复制当前检查过的游标。",
+        "details": "精确持有窗口写入后才前进；关闭后无效。"
+      }
+    },
+    {
+      "id": "wang-s3::method:DownloadAssembly.Error",
+      "en": {
+        "summary": "Latest bounded local assembly error.",
+        "details": "No credentials or remote raw data returned."
+      },
+      "zh-CN": {
+        "summary": "最近有界本地组装错误。",
+        "details": "不返回凭证或远端原始数据。"
+      }
+    },
+    {
+      "id": "wang-s3::method:DownloadAssembly.AppendRange",
+      "en": {
+        "summary": "Append one checked exact ETag range.",
+        "details": "Caller must supply authentic range; validates chain, size and next offset, consumes on mismatch."
+      },
+      "zh-CN": {
+        "summary": "追加一段精确 ETag 检查范围。",
+        "details": "调用方必须提供真实回执；验证链、长度和下一偏移，不符即终止。"
+      }
+    },
+    {
+      "id": "wang-s3::method:DownloadAssembly.AppendSegment",
+      "en": {
+        "summary": "Append a saved checked segment using held descriptor.",
+        "details": "Exact current proposal/digest/size, no stale pathname receipt; mismatch consumes assembly."
+      },
+      "zh-CN": {
+        "summary": "使用持有描述符追加已保存检查分段。",
+        "details": "精确当前提案/摘要/长度，不相信陈旧路径回执；不符即终止。"
+      }
+    },
+    {
+      "id": "wang-s3::method:DownloadAssembly.Abort",
+      "en": {
+        "summary": "Consume uncommitted assembly.",
+        "details": "No pathname deletion or final publication."
+      },
+      "zh-CN": {
+        "summary": "终止未发布组装。",
+        "details": "不按路径删除，也不发布。"
+      }
+    },
+    {
+      "id": "wang-s3::method:DownloadAssembly.Finish",
+      "en": {
+        "summary": "Consume exact complete chain and publish without overwrite.",
+        "details": "Expected chain is caller-trusted, not server checksum. Preserve visibility/commit flags; tmpfs durable=false."
+      },
+      "zh-CN": {
+        "summary": "消耗精确完整链并不覆盖发布。",
+        "details": "预期链由调用方信任，不是服务端校验；保留可见/发布标记，tmpfs durable=false。"
+      }
     }
   ]
 }
