@@ -102,3 +102,20 @@ Strict12 modules/408 functions/64 structs; exact compiler b0f1664 and archive
 `c73b603fed1980996f50ac9dccc7394c5cd87f86a2fca6d57c91194bc4263cb3`.
 20MiB owned scratch cleaned. Scope is synthetic server, not live AWS.
 Targeted replay via `WANG_S3_CASES=list_first,list_second,list_wrong_scope,list_xml_error,list_redirect,list_wrong_ca,list_wrong_name,list_scope,list_truncate` and existing gate.
+
+### Typed small multipart lifecycle
+
+`InitiateMultipartVerified`, `UploadMultipartFinalVerified`,
+`CompleteMultipartVerified`, `AbortMultipartVerified`: only explicit nonempty
+one-final-part ≤896KiB, independent verified TLS trust, no generic POST, no
+automatic retry or implicit abort. Unknown preserves upload ID when known,
+blocks replay. Actual independent Linux x64 native TLS1.3/HMAC **11/11**:
+complete, abort, large refusal before TCP, initiation Error, duplicate ETag,
+HTTP200 completion Error, redirect, truncate, wrong trust/name without HTTP,
+authority mismatch before TCP. Four actual bytes. Strict12/450/70, exact
+compiler b0f1664 and archive9bda5bfc; ELF SHA256
+`3d7208c0589eac4f0302e0f6b2b2013a50f292980cf917b20ad5a9804a3d8c8c`.
+20MiB owned scratch cleaned. Repeat exact public cold gate with
+`WANG_S3_NATIVE_PROFILE=multipart` and `scripts/RunNativeGate.sh <pin>`.
+No actual AWS, normal ≥5MiB non-final stream, durable recovery or cleanup
+of concurrent remote parts proved.

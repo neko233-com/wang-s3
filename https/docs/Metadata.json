@@ -33,6 +33,50 @@
         "summary": "经验证原生HTTPS的单个签名列表页。",
         "details": "独立可信端点/名称/DER CA，共享严格XML范围校验，不自动续页或重试。仅原生Linux x64实测。"
       }
+    },
+    {
+      "id": "wang-s3-https::function:InitiateMultipartVerified",
+      "en": {
+        "summary": "Explicit one-small-final-part initiation over verified native HTTPS.",
+        "details": "Only nonempty≤896KiB, independent trusted endpoint/name/DER CA, no arbitrary POST or retry."
+      },
+      "zh-CN": {
+        "summary": "显式经验证原生HTTPS启动单小末段。",
+        "details": "仅非空≤896KiB，独立可信端点/名称/DER CA，无任意POST或重试。"
+      }
+    },
+    {
+      "id": "wang-s3-https::function:UploadMultipartFinalVerified",
+      "en": {
+        "summary": "Send exact known active final part over verified TLS.",
+        "details": "One PUT, exact length/ETag, no hidden retries. Unknown retains upload ID."
+      },
+      "zh-CN": {
+        "summary": "经验证TLS发送精确已知活跃末段。",
+        "details": "一次PUT，精确长度/ETag，无隐藏重试，Unknown保留ID。"
+      }
+    },
+    {
+      "id": "wang-s3-https::function:CompleteMultipartVerified",
+      "en": {
+        "summary": "Explicit complete over verified TLS.",
+        "details": "One bounded POST; exact XML or uncertain, no replay and never follow Location."
+      },
+      "zh-CN": {
+        "summary": "经验证TLS显式完成。",
+        "details": "一次有界POST；精确XML或不确定，不重放、不跟随Location。"
+      }
+    },
+    {
+      "id": "wang-s3-https::function:AbortMultipartVerified",
+      "en": {
+        "summary": "Explicit known active upload abort over verified TLS.",
+        "details": "One DELETE, only exact empty HTTP204 resolves; no concurrent remote cleanup proof."
+      },
+      "zh-CN": {
+        "summary": "经验证TLS显式终止已知活跃上传。",
+        "details": "一次DELETE，仅精确空HTTP204，不证明并行远端段清除。"
+      }
     }
   ]
 }

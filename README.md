@@ -164,3 +164,6 @@ replay/abort; no automatic reconciliation, no live service. Strict8/343/60;
 actual independent HMAC TCP 8/8 VM/native each, four-byte payload, explicit
 abort, denied large initiation, invalid initiation, duplicate ETag and
 completion HTTP200 Error/redirect/truncate.
+
+Verified native HTTPS small multipart lifecycle actual Linux x64 TLS1.3
+11/11; [scoped receipt](https/README.md). Large streaming remains pending.

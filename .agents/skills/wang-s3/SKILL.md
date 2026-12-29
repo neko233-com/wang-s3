@@ -56,3 +56,6 @@ and --check; unknown declarations stay structural only.
   ≤896KiB, no generic POST or remote credentials. Unknown preserves ID and
   blocks reuse; reconcile explicitly outside current API.
   `WANG_GATE_COMPILER=wang python3 -B integration/RunMultipartPeer.py`.
+- Verified HTTPS typed small multipart four explicit calls, native synthetic
+  11/11; `WANG_S3_NATIVE_PROFILE=multipart` exact public native gate. No
+  generic POST, no automatic repeat, normal large streaming still unsupported.

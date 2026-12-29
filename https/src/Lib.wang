@@ -37,3 +37,29 @@ pub fn ListObjectsVerified(host:string,endpoint:string,trustedName:string,caDer:
     if(!reply.TransportOk){return listFailure("transport_or_trust_failed",reply.UnknownOutcome,reply.Response.Status);}
     return s3.ValidateListResponse(reply.Response.Status,reply.Response.Headers,reply.Response.Body,spec);
 }
+
+fn smallHttpsPolicy(plan:s3.MultipartPlan,caDer:bytes,timeoutMs:int32)->bool{return s3.SmallMultipartEligible(plan)&&timeoutMs>=1&&timeoutMs<=60000&&caDer.Len()>=1&&caDer.Len()<=16384;}
+pub fn InitiateMultipartVerified(host:string,endpoint:string,trustedName:string,caDer:bytes,plan:s3.MultipartPlan,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->s3.MultipartWireResult{
+    if(!smallHttpsPolicy(plan,caDer,timeoutMs)){return s3.ResolveMultipartInitiation(plan,false,false,0,Map.New(),Bytes.New(0));}
+    const prepared=s3.PrepareMultipartInitiation(host,plan,accessKey,secretKey,sessionToken,region,timestamp);if(!prepared.Ok){return s3.ResolveMultipartInitiation(plan,false,false,0,Map.New(),Bytes.New(0));}
+    const reply=https.FetchBytesBounded("POST","https://"+host+prepared.Request.Target,prepared.Request.Headers,prepared.Body,endpoint,trustedName,caDer,timeoutMs,131072);
+    return s3.ResolveMultipartInitiation(plan,reply.TransportOk,reply.UnknownOutcome,reply.Response.Status,reply.Response.Headers,reply.Response.Body);
+}
+pub fn UploadMultipartFinalVerified(host:string,endpoint:string,trustedName:string,caDer:bytes,state:s3.MultipartState,body:bytes,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->s3.MultipartWireResult{
+    if(!smallHttpsPolicy(state.Plan,caDer,timeoutMs)){return s3.ResolveMultipartPart(state,false,false,0,Map.New(),0,0);}
+    const prepared=s3.PrepareMultipartFinalPart(host,state,body,accessKey,secretKey,sessionToken,region,timestamp);if(!prepared.Ok){return s3.ResolveMultipartPart(state,false,false,0,Map.New(),0,0);}
+    const reply=https.FetchBytesBounded("PUT","https://"+host+prepared.Request.Target,prepared.Request.Headers,prepared.Body,endpoint,trustedName,caDer,timeoutMs,131072);
+    return s3.ResolveMultipartPart(state,reply.TransportOk,reply.UnknownOutcome,reply.Response.Status,reply.Response.Headers,reply.Response.Body.Len(),body.Len() as int64);
+}
+pub fn CompleteMultipartVerified(host:string,endpoint:string,trustedName:string,caDer:bytes,state:s3.MultipartState,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->s3.MultipartWireResult{
+    if(!smallHttpsPolicy(state.Plan,caDer,timeoutMs)){return s3.ResolveMultipartComplete(state,false,false,0,Map.New(),Bytes.New(0));}
+    const prepared=s3.PrepareMultipartComplete(host,state,accessKey,secretKey,sessionToken,region,timestamp);if(!prepared.Ok){return s3.ResolveMultipartComplete(state,false,false,0,Map.New(),Bytes.New(0));}
+    const reply=https.FetchBytesBounded("POST","https://"+host+prepared.Request.Target,prepared.Request.Headers,prepared.Body,endpoint,trustedName,caDer,timeoutMs,131072);
+    return s3.ResolveMultipartComplete(state,reply.TransportOk,reply.UnknownOutcome,reply.Response.Status,reply.Response.Headers,reply.Response.Body);
+}
+pub fn AbortMultipartVerified(host:string,endpoint:string,trustedName:string,caDer:bytes,state:s3.MultipartState,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->s3.MultipartWireResult{
+    if(!smallHttpsPolicy(state.Plan,caDer,timeoutMs)){return s3.ResolveMultipartAbort(state,false,false,0,0);}
+    const prepared=s3.PrepareMultipartAbort(host,state,accessKey,secretKey,sessionToken,region,timestamp);if(!prepared.Ok){return s3.ResolveMultipartAbort(state,false,false,0,0);}
+    const reply=https.FetchBytesBounded("DELETE","https://"+host+prepared.Request.Target,prepared.Request.Headers,prepared.Body,endpoint,trustedName,caDer,timeoutMs,131072);
+    return s3.ResolveMultipartAbort(state,reply.TransportOk,reply.UnknownOutcome,reply.Response.Status,reply.Response.Body.Len());
+}
