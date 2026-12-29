@@ -5,7 +5,7 @@
 - [x] Bounded exact 64-bit range windows and representation identity, malformed/truncated/duplicate metadata refusal; 1TiB logical test without large data.
 - [x] Exact reviewed HTTP pin, cold dependency proof, bilingual API/agent skill and deterministic docs.
 - [x] Optional verified Linux x64 native TLS adapter with separately trusted endpoint/name/CA and no plaintext fallback; independent actual TLS synthetic endpoint.
-- [ ] Exact same-snapshot public cold child installation proof (post-publication).
+- [x] Exact same-snapshot public cold child installation and source-provenance API proof (four-row v3 lock unchanged).
 - [ ] Typed ListObjectsV2 XML, error envelopes and bounded pagination; strict XML limits/no entities.
 - [ ] Multipart initiation, signed part upload, complete/abort with exact ETag and 200-with-error parsing; no hidden retry/orchestration or huge file tests.
 - [ ] Streaming file integration and resumable checkpoints, bounded byte memory, explicit verified transport and object identity; lifecycle cleanup under caller policy.

@@ -77,3 +77,17 @@ or Windows native TLS acceptance. Root VM/native targeted5/5 and all seven
 loopback scenarios each rerun with shared range refactor. Child compiler API
 4 declarations/2 reviewed supported-facing/2 structural, both anchors and
 deterministic generation Check, root33/11/22.
+
+Actual public cold same-snapshot graph: S3 root and HTTPS child both
+`85b407550cf79dc74e37c99f8f498698cced2af9`, HTTP root and HTTPS child both
+`10438542735efc1cada32c6839fe6da36e35032d`. All four v3 rows acquired in
+an owned isolated public cache with one exact named request per origin.
+Strict installed consumer12 modules/391 functions/58 structs ownership
+passed, v3 lock SHA256
+`423acefdf33a5812a2cfdecdda259f58316a343d0042a0b5d57d21110265e5f3`
+byte-identical. Locked child source-provenance projection exactly matches
+the four entries from direct verified source (2 reviewed,2 structural),
+both anchors and byte-identical Check; provenance inventory
+`bed7cbb4f7b19121035b7cc751eca366780b4689736de1ba29ce325476d7971c`.
+Same exact frozen compiler; no new native runtime execution or archive
+build, no user cache mutation. Owned cold source/cache removed.
