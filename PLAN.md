@@ -16,3 +16,4 @@
 - [ ] Streaming file integration and resumable checkpoints, bounded byte memory, explicit verified transport and object identity; lifecycle cleanup under caller policy.
 - [ ] Actual compatible S3 service integration using disposable isolated credentials/storage if available; no real user bucket or cloud spend.
 - [ ] Final native Windows x64/Linux x64 acceptance, no claim before evidence.
+- [x] Exact public small multipart HTTPS same-source four-row cold install and checked child API provenance, lock unchanged; actual TLS gate separate.

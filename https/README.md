@@ -119,3 +119,14 @@ compiler b0f1664 and archive9bda5bfc; ELF SHA256
 `WANG_S3_NATIVE_PROFILE=multipart` and `scripts/RunNativeGate.sh <pin>`.
 No actual AWS, normal ≥5MiB non-final stream, durable recovery or cleanup
 of concurrent remote parts proved.
+
+Exact public source `ee52473d8e914b2de4e7d5fad4866f4f7e8b0712` cold root+
+HTTPS and HTTP1043854 root+HTTPS installed in fresh own cache (four v3 rows).
+Strict11 modules/365 functions/61 structs, VM no-network small-upload
+preflight refusal passed; lock byte-identical SHA256
+`46e89eb2d9070a816f66bdc21f45bd9fd3f88201b7c474f14d67ae23dc38db39`.
+Installed child source-provenance API 9/7 reviewed matched direct entries
+and deterministic anchors; inventory SHA256
+`80b5d4efce177a85557d7dc76287d96c33e8b9728de1c6ba511898ba0695bb65`.
+1.4MiB owned cold scratch removed. Actual TLS11/11 remains separate exact
+source gate; this did not repeat native build.
