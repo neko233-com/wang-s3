@@ -230,5 +230,21 @@ A maintainer may explicitly select `WANG_GATE_PREPARE_PEER=1` for a separate
 synthetic peer preparation run (no Go dependency downloads). Go/openssl/Docker
 are independent test-driver tools, not Wang application build/runtime
 dependencies; no live cluster.
-Stock provider actual receipt remains separate until verified; historical
-external-provider results are not stock0 proof.
+Historical external-provider results are not stock0 proof; see exact compiler-owned receipt below.
+
+## Actual compiler-owned stock0 receipt
+
+Exact reviewed package graph: `8a04065654733a0998493e52c8a1a11578dcf7b3` root and HTTPS child,
+HTTP root/HTTPS child `ec19cda03c975cf88c085ef19447426253bcdcb7`, four v3 rows verified.
+Compiler Wang 1.0.10 SHA256 `f7ccb9242241c86021b59973947b904c161ef6453d13c1d9850f3309998db9c6` from public core
+`8b3b314023df0a2fff2bd960edaa42ee7736539c`. Fresh isolated source acquisition,
+then strict check (12/540/83 modules/functions/structs), clean HOME, Git-only
+PATH for exact source custody, no external TLS archive, external C compiler
+or SDK. Lock and compiler hashes unchanged. Actual static Linux amd64 target ELF
+`ac5c3965602bc45d14b0f3f6bedf0c9df2b8dd880f2059213927f029b248c728`; independent offline Go maintainer peer `a892220a3e28339756243461f90e112a19d79fdc2a13f84f1e5dfc5461fde11d`.
+**10/10 signed TLS ranged assembly, unprivileged UID65534, exact held publication plus wrong ETag/total/chain/CA/scope, occupied/race/early refusals.** Cached amd64 guest on physical AArch64 Kiri, 1 CPU/256 MiB,
+network none; synthetic scratch and container removed.
+No physical x64 throughput, live cluster, cloud credentials, other targets
+or VM/WBC TLS claim. Reproduce using reviewed absolute compiler and
+`CWANG=0 WANG_GATE_PREPARE_PEER=1 WANG_S3_NATIVE_PROFILE=assembly bash scripts/RunNativeGate.sh 8a04065654733a0998493e52c8a1a11578dcf7b3`
+from this HTTPS child; independent test tools only, no application dependency.
