@@ -1,6 +1,7 @@
 import http;
 import utf8;
 import uri;
+import binary;
 
 pub class QueryParameter { Name:string; Value:string; }
 pub class SignedRequest { Ok:bool; Error:string; Method:string; Target:string; Headers:Map<string,string>; }
@@ -85,22 +86,25 @@ fn QueryString(query:List<QueryParameter>)->string {
 }
 fn SignFailure(reason:string)->SignedRequest{return new SignedRequest{Ok:false,Error:reason,Method:"",Target:"",Headers:Map.New()};}
 fn Hmac(key:string,text:string)->string{return Crypto.HmacSha256Hex(key,Crypto.HexEncode(text));}
+fn signingKey(secret:string,region:string,date:string)->string{const kDate=Hmac(Crypto.HexEncode("AWS4"+secret),date);const kRegion=Hmac(kDate,region);const kService=Hmac(kRegion,"s3");return Hmac(kService,"aws4_request");}
 // Raw UTF-8 slash-leading path; encode exactly once without normalizing S3 key segments.
 pub fn Sign(method:string,host:string,path:string,query:List<QueryParameter>,headers:Map<string,string>,body:bytes,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string)->SignedRequest {
     if(!(method=="GET"||method=="HEAD"||method=="PUT"||method=="POST"||method=="DELETE")||!ValidHost(host)||!path.StartsWith("/")||path.AsBytes().Len()>2048||!ValidUtf8(path)||query.Len()>32||headers.Keys().Len()>32||body.Len()>MaxPayload){return SignFailure("invalid_request");}
     if((method=="GET"||method=="HEAD"||method=="DELETE")&&body.Len()!=0){return SignFailure("invalid_body");}
+    return signDigest(method,host,path,query,headers,Crypto.Sha256Hex(Crypto.HexEncode(body)),false,accessKey,secretKey,sessionToken,region,timestamp);
+}
+fn signDigest(method:string,host:string,path:string,query:List<QueryParameter>,headers:Map<string,string>,payloadHash:string,streaming:bool,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string)->SignedRequest{
     if(!SafeIdentifier(accessKey,128,false)||!PrintableSecret(secretKey,512,false)||!PrintableSecret(sessionToken,4096,true)||!SafeIdentifier(region,64,true)||!ValidDate(timestamp)){return SignFailure("invalid_credentials_or_scope");}
     const encoded=Encode(path,true);const qs=QueryString(query);
     if((query.Len()!=0&&qs=="")||encoded.Len()+qs.Len()+host.Len()+9>4096){return SignFailure("target_limit");}
     const signed:Map<string,string> = Map.New();const names:List<string> = List.New();var size:int32=0;
     for name in headers.Keys(){
         const lower=name.ToLower();const value=headers.Get(name);
-        if(!HeaderName(lower)||!ValidHeaderValue(value)||signed.Has(lower)){return SignFailure("invalid_headers");}
+        if(!(HeaderName(lower)||(streaming&&(lower=="content-encoding"||lower=="content-length")))||!ValidHeaderValue(value)||signed.Has(lower)){return SignFailure("invalid_headers");}
         const normalized=NormalizeHeader(value);size+=lower.Len()+normalized.Len()+2;
         if(size>MaxHeaders){return SignFailure("header_limit");}
         signed.Set(lower,normalized);
     }
-    const payloadHash=Crypto.Sha256Hex(Crypto.HexEncode(body));
     signed.Set("host",host);signed.Set("x-amz-content-sha256",payloadHash);signed.Set("x-amz-date",timestamp);
     if(sessionToken!=""){signed.Set("x-amz-security-token",sessionToken);}
     for name in signed.Keys(){var placed=false;for i in 0..names.Len(){if(name<names.Get(i)){names.Insert(i,name);placed=true;break;}}if(!placed){names.Push(name);}}
@@ -111,8 +115,7 @@ pub fn Sign(method:string,host:string,path:string,query:List<QueryParameter>,hea
     const canonical=method+"\n"+encoded+"\n"+qs+"\n"+canonicalHeaders+"\n"+signedNames+"\n"+payloadHash;
     const date=timestamp.Substr(0,8);const scope=date+"/"+region+"/s3/aws4_request";
     const toSign="AWS4-HMAC-SHA256\n"+timestamp+"\n"+scope+"\n"+Crypto.Sha256(canonical);
-    const kDate=Hmac(Crypto.HexEncode("AWS4"+secretKey),date);
-    const kRegion=Hmac(kDate,region);const kService=Hmac(kRegion,"s3");const kSign=Hmac(kService,"aws4_request");
+    const kSign=signingKey(secretKey,region,date);
     const signature=Hmac(kSign,toSign);
     signed.Set("authorization","AWS4-HMAC-SHA256 Credential="+accessKey+"/"+scope+",SignedHeaders="+signedNames+",Signature="+signature);
     var target=encoded;if(qs!=""){target+="?"+qs;}
@@ -429,4 +432,48 @@ pub fn AbortMultipartLocal(endpoint:string,state:MultipartState,accessKey:string
     const prepared=PrepareMultipartAbort(endpoint,state,accessKey,secretKey,sessionToken,region,timestamp);if(!prepared.Ok){return wireFailed(state.Plan,state,prepared.Error,0,false);}
     const reply=http.FetchBytesBounded("DELETE","http://"+endpoint+prepared.Request.Target,prepared.Request.Headers,prepared.Body,endpoint,timeoutMs,131072);
     return ResolveMultipartAbort(state,reply.TransportOk,reply.UnknownOutcome,reply.Response.Status,reply.Response.Body.Len());
+}
+
+// Official SigV4 aws-chunked encoding, fixed 64KiB windows and terminal zero frame.
+const ChunkBytes:int32=65536;
+const StreamingPayload:string="STREAMING-AWS4-HMAC-SHA256-PAYLOAD";
+const EmptySha256:string="e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+fn chunkHex(value:int32)->string{if(value==0){return "0";}const digits="0123456789abcdef";var n=value;var result="";while(n>0){result=digits.Substr(n%16,1)+result;n/=16;}return result;}
+// Exact wire body length; no HTTP Transfer-Encoding, no buffer proportional to object size.
+pub fn ChunkedWireLength(decoded:int64)->int64{if(decoded<1||decoded>5368709120){return -1;}const full=decoded/65536;const rem=(decoded%65536) as int32;var total=decoded+full*90+86;if(rem>0){total+=(85+chunkHex(rem).Len()) as int64;}return total;}
+pub class ChunkFrame { Ok:bool; Error:string; Wire:bytes; Signature:string; DecodedLength:int32; Final:bool; }
+fn badChunk(code:string)->ChunkFrame{return new ChunkFrame{Ok:false,Error:code,Wire:Bytes.New(0),Signature:"",DecodedLength:0,Final:false};}
+// Secret-derived key and chaining state are private. Treat the whole owner as sensitive.
+pub class ChunkSigner {
+    readonly Ok:bool; readonly Error:string; private readonly Request:SignedRequest; readonly DecodedLength:int64; readonly EncodedLength:int64;
+    private key:string; private readonly scope:string; private readonly timestamp:string; private previous:string; private remaining:int64; private written:int64; private finished:bool;
+    pub fn Head()->SignedRequest{const headers:Map<string,string> = Map.New();for name in self.Request.Headers.Keys(){headers.Set(name,self.Request.Headers.Get(name));}return new SignedRequest{Ok:self.Request.Ok,Error:self.Request.Error,Method:self.Request.Method,Target:self.Request.Target,Headers:headers};}
+    pub fn Remaining()->int64{return self.remaining;}
+    pub fn Finished()->bool{return self.finished;}
+    pub fn Next(data:bytes)->ChunkFrame{
+        if(!self.Ok||self.finished||self.remaining<0){return badChunk("invalid_chunk_state");}
+        var expected=ChunkBytes;if(self.remaining<(ChunkBytes as int64)){expected=self.remaining as int32;}if(data.Len()!=expected){return badChunk("invalid_chunk_length");}
+        const hash=Crypto.Sha256Hex(Crypto.HexEncode(data));const text="AWS4-HMAC-SHA256-PAYLOAD\n"+self.timestamp+"\n"+self.scope+"\n"+self.previous+"\n"+EmptySha256+"\n"+hash;const signature=Hmac(self.key,text);
+        const prefix=(chunkHex(data.Len())+";chunk-signature="+signature+"\r\n").AsBytes();const wire=Bytes.New(prefix.Len()+data.Len()+2);
+        if(!binary.copy(wire,0,prefix,0,prefix.Len())||!binary.copy(wire,prefix.Len(),data,0,data.Len())){return badChunk("chunk_copy");}wire[wire.Len()-2]=13;wire[wire.Len()-1]=10;
+        const nextWritten=self.written+(wire.Len() as int64);const final=data.Len()==0;if(nextWritten>self.EncodedLength||(final&&nextWritten!=self.EncodedLength)){return badChunk("chunk_wire_length");}
+        self.previous=signature;self.remaining-=data.Len() as int64;self.written=nextWritten;if(final){self.finished=true;self.key="";}
+        return new ChunkFrame{Ok:true,Error:"",Wire:wire,Signature:signature,DecodedLength:data.Len(),Final:final};
+    }
+}
+fn badChunkSigner(code:string)->ChunkSigner{return new ChunkSigner{Ok:false,Error:code,Request:SignFailure(code),DecodedLength:0,EncodedLength:0,key:"",scope:"",timestamp:"",previous:"",remaining:0,written:0,finished:true};}
+// Pure signed PUT seed with exact content-length. No transport, no caller-controlled raw stream.
+pub fn PrepareChunkedPut(host:string,path:string,query:List<QueryParameter>,headers:Map<string,string>,decodedLength:int64,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string)->ChunkSigner{
+    const encoded=ChunkedWireLength(decodedLength);if(encoded<0||!ValidHost(host)||!path.StartsWith("/")||path.AsBytes().Len()>2048||!ValidUtf8(path)||query.Len()>32||headers.Keys().Len()>29){return badChunkSigner("invalid_chunk_request");}
+    for segment in path.Split("/"){if(segment=="."||segment==".."){return badChunkSigner("ambiguous_path");}}
+    const signed:Map<string,string> = Map.New();for name in headers.Keys(){const lower=name.ToLower();if(lower=="content-encoding"||lower=="content-length"||lower=="x-amz-decoded-content-length"||!HeaderName(lower)||signed.Has(lower)){return badChunkSigner("reserved_chunk_header");}signed.Set(lower,headers.Get(name));}
+    signed.Set("content-encoding","aws-chunked");signed.Set("content-length",ToString(encoded));signed.Set("x-amz-decoded-content-length",ToString(decodedLength));
+    const request=signDigest("PUT",host,path,query,signed,StreamingPayload,true,accessKey,secretKey,sessionToken,region,timestamp);if(!request.Ok){return badChunkSigner(request.Error);}
+    const auth=request.Headers.Get("authorization");const seed=auth.Substr(auth.Len()-64,64);const date=timestamp.Substr(0,8);
+    return new ChunkSigner{Ok:true,Error:"",Request:request,DecodedLength:decodedLength,EncodedLength:encoded,key:signingKey(secretKey,region,date),scope:date+"/"+region+"/s3/aws4_request",timestamp:timestamp,previous:seed,remaining:decodedLength,written:0,finished:false};
+}
+// Part identity with signed exact uploadId/part number from checked sequential state.
+pub fn PrepareChunkedMultipartPart(host:string,state:MultipartState,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string)->ChunkSigner{
+    if(!validActive(state)){return badChunkSigner("invalid_active_upload");}const number=state.Parts.Len()+1;const window=MultipartWindow(state.Plan,number);if(!window.Ok){return badChunkSigner("invalid_part");}
+    const query:List<QueryParameter> = List.New();query.Push(Query("partNumber",ToString(number)));query.Push(Query("uploadId",state.UploadId));const headers:Map<string,string> = Map.New();headers.Set("content-type","application/octet-stream");return PrepareChunkedPut(host,multipartPath(host,state.Plan),query,headers,window.Length,accessKey,secretKey,sessionToken,region,timestamp);
 }

@@ -484,6 +484,61 @@
         "summary": "显式终止已知活跃本机上传。",
         "details": "一次DELETE，无隐藏终止/重试，Unknown阻止操作。"
       }
+    },
+    {
+      "id": "wang-s3::class:ChunkSigner",
+      "en": {
+        "summary": "Owner of one private SigV4 chunk chain.",
+        "details": "Module-private signing key and counters; copied signed head, readonly lengths, terminal closes chain. No secure memory-erasure claim."
+      },
+      "zh-CN": {
+        "summary": "单个私有SigV4分块链拥有者。",
+        "details": "模块私有签名键及计数器，复制签名头，只读长度，终止结束链；不声称内存安全擦除。"
+      }
+    },
+    {
+      "id": "wang-s3::class:ChunkFrame",
+      "en": {
+        "summary": "One owned signed aws-chunked frame.",
+        "details": "64KiB maximum decoded, exact wire bytes and terminal flag. No file I/O."
+      },
+      "zh-CN": {
+        "summary": "单个拥有的签名aws-chunked帧。",
+        "details": "解码最多64KiB，精确线缆字节和终止标志，无文件IO。"
+      }
+    },
+    {
+      "id": "wang-s3::function:ChunkedWireLength",
+      "en": {
+        "summary": "Exact fixed-chunk HTTP body length.",
+        "details": "1–5GiB decoded size, 64KiB chunks, signed zero terminal, int64 arithmetic."
+      },
+      "zh-CN": {
+        "summary": "精确固定分块HTTP正文长度。",
+        "details": "解码1字节至5GiB，64KiB分块、签名零终止、64位计算。"
+      }
+    },
+    {
+      "id": "wang-s3::function:PrepareChunkedPut",
+      "en": {
+        "summary": "Pure official streaming PUT seed signer.",
+        "details": "Signed content length and aws-chunked encoding; caller cannot override reserved headers. No transport."
+      },
+      "zh-CN": {
+        "summary": "纯官方流式PUT初始签名。",
+        "details": "签名正文长度及aws-chunked编码，拒绝调用方覆盖保留头，无传输。"
+      }
+    },
+    {
+      "id": "wang-s3::function:PrepareChunkedMultipartPart",
+      "en": {
+        "summary": "Pure exact active upload next-part chunk chain.",
+        "details": "Bind opaque uploadId and sequential part number/length, no state mutation until actual receipt."
+      },
+      "zh-CN": {
+        "summary": "纯精确活跃上传下一段分块链。",
+        "details": "绑定不透明上传ID、顺序编号和长度，实际回执前不修改上传状态。"
+      }
     }
   ]
 }

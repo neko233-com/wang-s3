@@ -12,7 +12,8 @@
 - [x] Pure multipart exact logical plan, sequential receipt, bounded final part and signed initiation/complete/abort descriptors, 200-with-error refusal and unknown phase.
 - [x] Actual typed small final-part-only synthetic local lifecycle, no implicit retries.
 - [x] Actual typed small final-part-only verified HTTPS lifecycle, no implicit retries.
-- [ ] Normal multipart >=5MiB non-final part native bounded streaming transport, held reader/stream signing, no large disk test.
+- [x] Pure official aws-chunked bounded seed/chained signature, exact int64 encoded lengths and private owner state; actual golden VM/native and negative privacy gates.
+- [ ] Normal multipart >=5MiB non-final part native bounded streaming transport, held reader/explicit failure, no large disk test.
 - [ ] Streaming file integration and resumable checkpoints, bounded byte memory, explicit verified transport and object identity; lifecycle cleanup under caller policy.
 - [ ] Actual compatible S3 service integration using disposable isolated credentials/storage if available; no real user bucket or cloud spend.
 - [ ] Final native Windows x64/Linux x64 acceptance, no claim before evidence.

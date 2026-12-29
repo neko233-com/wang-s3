@@ -167,3 +167,23 @@ completion HTTP200 Error/redirect/truncate.
 
 Verified native HTTPS small multipart lifecycle actual Linux x64 TLS1.3
 11/11; [scoped receipt](https/README.md). Large streaming remains pending.
+
+### Pure AWS SigV4 streaming signer
+
+`PrepareChunkedPut` / `PrepareChunkedMultipartPart`, `ChunkedWireLength`,
+owner `ChunkSigner.Next` and copied `Head()` produce official aws-chunked
+seed and chained per-window signatures, fixed 64KiB decoded windows, exact
+int64 wire Content-Length, signed terminal zero frame, no full-part buffer
+or two-pass hash. 1 byte–5GiB per logical part; order/size strict, no
+post-terminal reuse. Secret-derived key and chain fields explicit module
+private, readonly geometry and independent head map. Treat signer and
+headers as sensitive; clearing key reference does not securely erase memory.
+Actual Wang1.0.10 compiler SHA256
+`2dcb5f22773f6d4a134db167619eaa9b3b5f58f4fabc22b122f50b03136f3882`
+(strict8/355/62); official seed/three-chunk vectors incl exact 66,824 wire
+bytes VM/native3/3 each, affected prior signature fixtures5/5 each. External
+direct read, reflective set and reflective construction rejected, reflection
+field list omits key. No actual streaming transport yet; HTTP fixed-length
+held window writer remains separate. Requires compiler with explicit private
+field support (older 1.0.10 snapshot not sufficient).
+Reference: https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sigv4-streaming.html
