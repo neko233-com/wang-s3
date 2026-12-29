@@ -70,3 +70,10 @@ and --check; unknown declarations stay structural only.
   exact wire length, per-part deadline≤60s, no replay. Size check not content
   snapshot. Actual native Linux x64 synthetic9/9, 5MiB+4 transfer; no giant
   data or live credentials. `WANG_S3_NATIVE_PROFILE=stream` gate.
+- Resumable download cursor: Plan/Begin/Next/Propose exact trusted
+  ETag,total,offset and SHA. Publish one new segment (canonical relative
+  caller-owned directory), explicit reconcile exact occupied content, then
+  independent checkpoint publication/reconcile. Never overwrite or auto
+  delete; prior checkpoint retained, expected digest independently trusted.
+  No dual-file atomicity or giant assembly. `tests/DownloadCursor.test.wang`
+  VM/native and `integration/RunDownloadStorage.py` owned tiny fixture.

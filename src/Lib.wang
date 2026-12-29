@@ -2,6 +2,7 @@ import http;
 import utf8;
 import uri;
 import binary;
+import fs;
 
 pub class QueryParameter { Name:string; Value:string; }
 pub class SignedRequest { Ok:bool; Error:string; Method:string; Target:string; Headers:Map<string,string>; }
@@ -477,4 +478,112 @@ pub fn PrepareChunkedPut(host:string,path:string,query:List<QueryParameter>,head
 pub fn PrepareChunkedMultipartPart(host:string,state:MultipartState,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string)->ChunkSigner{
     if(!validActive(state)){return badChunkSigner("invalid_active_upload");}const number=state.Parts.Len()+1;const window=MultipartWindow(state.Plan,number);if(!window.Ok){return badChunkSigner("invalid_part");}
     const query:List<QueryParameter> = List.New();query.Push(Query("partNumber",ToString(number)));query.Push(Query("uploadId",state.UploadId));const headers:Map<string,string> = Map.New();headers.Set("content-type","application/octet-stream");return PrepareChunkedPut(host,multipartPath(host,state.Plan),query,headers,window.Length,accessKey,secretKey,sessionToken,region,timestamp);
+}
+
+// Resumable download: only one authenticated bounded range and immutable
+// segment/checkpoint publication per step. No whole-file assembly.
+pub class DownloadPlan { readonly Ok:bool; readonly Error:string; readonly Host:string; readonly Path:string; readonly ETag:string; readonly Total:int64; readonly WindowSize:int32; readonly Identity:string; private readonly seal:string; }
+pub class DownloadCursor { readonly Ok:bool; readonly Error:string; readonly Plan:DownloadPlan; readonly NextOffset:int64; readonly Chain:string; private readonly seal:string; }
+pub class DownloadWindow { readonly Ok:bool; readonly Error:string; readonly Start:int64; readonly Length:int32; readonly End:int64; readonly Complete:bool; }
+pub class DownloadProposal { readonly Ok:bool; readonly Error:string; readonly Identity:string; readonly Start:int64; readonly Length:int32; readonly DataSha256:string; readonly BeforeChain:string; readonly AfterChain:string; readonly NextOffset:int64; private readonly next:DownloadCursor; private readonly seal:string; }
+pub class SegmentPublication { readonly Ok:bool; readonly Error:string; readonly Path:string; readonly Identity:string; readonly Start:int64; readonly DataSha256:string; private readonly seal:string; }
+pub class CheckpointPublication { readonly Ok:bool; readonly Error:string; readonly Path:string; readonly Cursor:DownloadCursor; }
+fn hashShape(value:string)->bool{const data=value.AsBytes();if(data.Len()!=64){return false;}for i in 0..data.Len(){if(!((data[i]>=48&&data[i]<=57)||(data[i]>=97&&data[i]<=102))){return false;}}return true;}
+fn counted(text:string)->string{return ToString(text.AsBytes().Len())+":"+text;}
+fn badDownloadPlan(code:string)->DownloadPlan{return new DownloadPlan{Ok:false,Error:code,Host:"",Path:"",ETag:"",Total:0,WindowSize:0,Identity:"",seal:""};}
+// Identity is exact caller-approved scope, not a secret or a server checksum.
+pub fn PlanDownload(host:string,path:string,etag:string,total:int64,windowSize:int32)->DownloadPlan{
+    if(!ValidHost(host)||!path.StartsWith("/")||path.AsBytes().Len()>2048||!ValidUtf8(path)||!StrongETag(etag)||total<1||total>53687091200000||windowSize<1||windowSize>MaxWindow){return badDownloadPlan("invalid_download_scope");}
+    for segment in path.Split("/"){if(segment=="."||segment==".."){return badDownloadPlan("ambiguous_path");}}
+    const identity=Crypto.Sha256("wang-s3-download/1\n"+counted(host)+counted(path)+counted(etag)+counted(ToString(total))+counted(ToString(windowSize)));
+    return new DownloadPlan{Ok:true,Error:"",Host:host,Path:path,ETag:etag,Total:total,WindowSize:windowSize,Identity:identity,seal:"checked-download-plan"};
+}
+fn validDownloadPlan(plan:DownloadPlan)->bool{const checked=PlanDownload(plan.Host,plan.Path,plan.ETag,plan.Total,plan.WindowSize);return plan.Ok&&plan.seal=="checked-download-plan"&&checked.Ok&&checked.Identity==plan.Identity;}
+fn copyDownloadPlan(plan:DownloadPlan)->DownloadPlan{return PlanDownload(plan.Host,plan.Path,plan.ETag,plan.Total,plan.WindowSize);}
+fn initialChain(plan:DownloadPlan)->string{return Crypto.Sha256("wang-s3-download-chain/1\n"+plan.Identity);}
+fn badCursor(code:string)->DownloadCursor{return new DownloadCursor{Ok:false,Error:code,Plan:badDownloadPlan(code),NextOffset:0,Chain:"",seal:""};}
+fn makeCursor(plan:DownloadPlan,offset:int64,chain:string)->DownloadCursor{return new DownloadCursor{Ok:true,Error:"",Plan:copyDownloadPlan(plan),NextOffset:offset,Chain:chain,seal:"checked-download-cursor"};}
+fn validCursor(cursor:DownloadCursor)->bool{return cursor.Ok&&cursor.seal=="checked-download-cursor"&&validDownloadPlan(cursor.Plan)&&cursor.NextOffset>=0&&cursor.NextOffset<=cursor.Plan.Total&&(cursor.NextOffset==cursor.Plan.Total||cursor.NextOffset%(cursor.Plan.WindowSize as int64)==0)&&hashShape(cursor.Chain)&&(cursor.NextOffset!=0||cursor.Chain==initialChain(cursor.Plan));}
+pub fn BeginDownload(plan:DownloadPlan)->DownloadCursor{if(!validDownloadPlan(plan)){return badCursor("invalid_download_plan");}return makeCursor(plan,0,initialChain(plan));}
+pub fn DownloadCheckpointText(cursor:DownloadCursor)->string{if(!validCursor(cursor)){return "";}return "wang-s3-download/1\n"+cursor.Plan.Identity+"\n"+ToString(cursor.NextOffset)+"\n"+cursor.Chain+"\n";}
+pub fn DownloadCheckpointDigest(cursor:DownloadCursor)->string{const text=DownloadCheckpointText(cursor);if(text==""){return "";}return Crypto.Sha256(text);}
+// Expected digest is a trusted caller-held receipt; this does not authenticate
+// a caller who supplies both tampered text and a new digest, nor scan old files.
+pub fn RestoreDownloadCheckpoint(plan:DownloadPlan,text:string,expectedDigest:string)->DownloadCursor{
+    if(!validDownloadPlan(plan)||text.AsBytes().Len()>256||!ValidUtf8(text)||!hashShape(expectedDigest)||Crypto.Sha256(text)!=expectedDigest){return badCursor("checkpoint_identity");}
+    const rows=text.Split("\n");if(rows.Len()!=5||rows.Get(0)!="wang-s3-download/1"||rows.Get(1)!=plan.Identity||rows.Get(4)!=""||!hashShape(rows.Get(3))){return badCursor("invalid_checkpoint");}
+    const offset=ParseDecimal(rows.Get(2));if(offset<0||offset>plan.Total||(offset!=plan.Total&&offset%(plan.WindowSize as int64)!=0)||(offset==0&&rows.Get(3)!=initialChain(plan))){return badCursor("checkpoint_offset");}
+    return makeCursor(plan,offset,rows.Get(3));
+}
+pub fn NextDownloadWindow(cursor:DownloadCursor)->DownloadWindow{
+    if(!validCursor(cursor)){return new DownloadWindow{Ok:false,Error:"invalid_cursor",Start:0,Length:0,End:0,Complete:false};}
+    if(cursor.NextOffset==cursor.Plan.Total){return new DownloadWindow{Ok:true,Error:"",Start:cursor.NextOffset,Length:0,End:cursor.NextOffset-1,Complete:true};}
+    var length=cursor.Plan.WindowSize;if(cursor.Plan.Total-cursor.NextOffset<(length as int64)){length=(cursor.Plan.Total-cursor.NextOffset) as int32;}
+    return new DownloadWindow{Ok:true,Error:"",Start:cursor.NextOffset,Length:length,End:cursor.NextOffset+(length as int64)-1,Complete:false};
+}
+fn downloadChain(previous:string,offset:int64,length:int32,hash:string)->string{return Crypto.Sha256("wang-s3-download-chain/1\n"+previous+"\n"+ToString(offset)+"\n"+ToString(length)+"\n"+hash+"\n");}
+fn badProposal(code:string)->DownloadProposal{return new DownloadProposal{Ok:false,Error:code,Identity:"",Start:0,Length:0,DataSha256:"",BeforeChain:"",AfterChain:"",NextOffset:0,next:badCursor(code),seal:""};}
+// Caller must supply an authentic checked range response (not a fabricated receipt).
+// Pure proposal does not advance durable state or persist bytes.
+pub fn ProposeDownloadWindow(cursor:DownloadCursor,range:RangeResult)->DownloadProposal{
+    const window=NextDownloadWindow(cursor);if(!window.Ok||window.Complete||!range.Ok||range.UnknownOutcome||range.Status!=206||range.ETag!=cursor.Plan.ETag||range.Total!=cursor.Plan.Total||range.End!=window.End||range.Data.Len()!=window.Length){return badProposal("range_identity_or_window");}
+    const hash=Crypto.Sha256Hex(Crypto.HexEncode(range.Data));const chain=downloadChain(cursor.Chain,window.Start,window.Length,hash);const next=makeCursor(cursor.Plan,window.End+1,chain);
+    return new DownloadProposal{Ok:true,Error:"",Identity:cursor.Plan.Identity,Start:window.Start,Length:window.Length,DataSha256:hash,BeforeChain:cursor.Chain,AfterChain:chain,NextOffset:next.NextOffset,next:next,seal:"checked-download-proposal"};
+}
+fn validProposal(cursor:DownloadCursor,proposal:DownloadProposal)->bool{
+    const window=NextDownloadWindow(cursor);return window.Ok&&!window.Complete&&proposal.Ok&&proposal.seal=="checked-download-proposal"&&proposal.Identity==cursor.Plan.Identity&&proposal.Start==window.Start&&proposal.Length==window.Length&&proposal.BeforeChain==cursor.Chain&&hashShape(proposal.DataSha256)&&proposal.AfterChain==downloadChain(cursor.Chain,window.Start,window.Length,proposal.DataSha256)&&proposal.NextOffset==window.End+1&&validCursor(proposal.next)&&proposal.next.Plan.Identity==cursor.Plan.Identity&&proposal.next.NextOffset==window.End+1&&proposal.next.Chain==proposal.AfterChain;
+}
+// Pure candidate text for an independently managed durable sink. The proposal
+// deliberately exposes no advanced Cursor before explicit publication.
+pub fn ProposedDownloadCheckpointText(cursor:DownloadCursor,proposal:DownloadProposal)->string{if(!validProposal(cursor,proposal)){return "";}return DownloadCheckpointText(proposal.next);}
+pub fn ProposedDownloadCheckpointDigest(cursor:DownloadCursor,proposal:DownloadProposal)->string{const text=ProposedDownloadCheckpointText(cursor,proposal);if(text==""){return "";}return Crypto.Sha256(text);}
+// Names are derived from identity/offset, never raw remote key or user input.
+fn segmentName(proposal:DownloadProposal)->string{return "s3-"+proposal.Identity+"-"+ToString(proposal.Start)+".segment";}
+fn checkpointName(cursor:DownloadCursor)->string{return "s3-"+cursor.Plan.Identity+"-"+ToString(cursor.NextOffset)+".checkpoint";}
+fn safeDirectory(directory:string)->bool{const parsed=fs.virtual_path(directory);return parsed.ok&&parsed.value==directory&&directory.AsBytes().Len()<=1024;}
+fn segmentPath(directory:string,proposal:DownloadProposal)->string{return directory+"/"+segmentName(proposal);}
+fn checkpointPath(directory:string,cursor:DownloadCursor)->string{return directory+"/"+checkpointName(cursor);}
+pub fn DownloadSegmentName(cursor:DownloadCursor,proposal:DownloadProposal)->string{if(!validProposal(cursor,proposal)){return "";}return segmentName(proposal);}
+pub fn DownloadCheckpointName(cursor:DownloadCursor)->string{if(!validCursor(cursor)){return "";}return checkpointName(cursor);}
+fn badSegment(code:string,path:string)->SegmentPublication{return new SegmentPublication{Ok:false,Error:code,Path:path,Identity:"",Start:0,DataSha256:"",seal:""};}
+fn segmentReceipt(path:string,proposal:DownloadProposal)->SegmentPublication{return new SegmentPublication{Ok:true,Error:"",Path:path,Identity:proposal.Identity,Start:proposal.Start,DataSha256:proposal.DataSha256,seal:"checked-segment-publication"};}
+// One bounded atomic new file, no overwrite. Occupied is never auto-accepted.
+pub fn PublishDownloadSegment(directory:string,cursor:DownloadCursor,proposal:DownloadProposal,data:bytes)->SegmentPublication{
+    if(!safeDirectory(directory)||!validProposal(cursor,proposal)||data.Len()!=proposal.Length||Crypto.Sha256Hex(Crypto.HexEncode(data))!=proposal.DataSha256){return badSegment("invalid_segment","");}
+    const path=segmentPath(directory,proposal);const result=fs.write_byte_buf_new_atomic_result(path,data);if(!Json.AsBool(Json.Get(result,"ok"))){return badSegment(Json.AsString(Json.Get(result,"kind")),path);}return segmentReceipt(path,proposal);
+}
+// Check one exact existing regular segment using a held bounded descriptor.
+fn readExactDownloadFile(path:string,length:int32)->bytes{
+    if(length<1||length>MaxWindow){return Bytes.New(0);}const opened=fs.open_byte_reader(path);if(!Result.IsOk(opened)){return Bytes.New(0);}const handle=Result.UnwrapOr(opened,0 as int64);
+    const before=fs.byte_reader_size(handle);if(!Result.IsOk(before)||Result.UnwrapOr(before,-1 as int64)!=(length as int64)){fs.close_byte_reader(handle);return Bytes.New(0);}
+    const read=fs.read_byte_reader_range(handle,0,length as int64);const after=fs.byte_reader_size(handle);const closed=fs.close_byte_reader(handle);if(!Result.IsOk(read)||!Result.IsOk(after)||Result.UnwrapOr(after,-1 as int64)!=(length as int64)||!Result.IsOk(closed)||!Result.UnwrapOr(closed,false)){return Bytes.New(0);}
+    const data=Result.UnwrapOr(read,Bytes.New(0));if(data.Len()!=length){return Bytes.New(0);}return data;
+}
+// Explicit crash recovery, never overwrites or deletes. Only exact current bytes
+// can make the same receipt; directory must be independently caller-owned.
+pub fn ReconcileDownloadSegment(directory:string,cursor:DownloadCursor,proposal:DownloadProposal)->SegmentPublication{
+    if(!safeDirectory(directory)||!validProposal(cursor,proposal)){return badSegment("invalid_segment","");}const path=segmentPath(directory,proposal);const data=readExactDownloadFile(path,proposal.Length);
+    if(data.Len()!=proposal.Length||Crypto.Sha256Hex(Crypto.HexEncode(data))!=proposal.DataSha256){return badSegment("segment_mismatch_or_missing",path);}return segmentReceipt(path,proposal);
+}
+fn badCheckpoint(code:string,path:string)->CheckpointPublication{return new CheckpointPublication{Ok:false,Error:code,Path:path,Cursor:badCursor(code)};}
+fn checkpointReceipt(path:string,cursor:DownloadCursor)->CheckpointPublication{return new CheckpointPublication{Ok:true,Error:"",Path:path,Cursor:makeCursor(cursor.Plan,cursor.NextOffset,cursor.Chain)};}
+fn validSegment(directory:string,cursor:DownloadCursor,proposal:DownloadProposal,publication:SegmentPublication)->bool{
+    return publication.Ok&&publication.seal=="checked-segment-publication"&&publication.Identity==cursor.Plan.Identity&&publication.Start==proposal.Start&&publication.Path==segmentPath(directory,proposal)&&publication.DataSha256==proposal.DataSha256;
+}
+// Independent immutable checkpoint publication after exact segment reread.
+// Not a two-file transaction; caller retains prior checkpoint until success.
+pub fn PublishDownloadCheckpoint(directory:string,cursor:DownloadCursor,proposal:DownloadProposal,publication:SegmentPublication)->CheckpointPublication{
+    if(!safeDirectory(directory)||!validProposal(cursor,proposal)||!validSegment(directory,cursor,proposal,publication)||!ReconcileDownloadSegment(directory,cursor,proposal).Ok){return badCheckpoint("segment_not_verified","");}
+    const path=checkpointPath(directory,proposal.next);const text=DownloadCheckpointText(proposal.next);const result=fs.write_text_new_atomic_result(path,text);if(!Json.AsBool(Json.Get(result,"ok"))){return badCheckpoint(Json.AsString(Json.Get(result,"kind")),path);}return checkpointReceipt(path,proposal.next);
+}
+// Explicit recovery if both already-published files match the same trusted
+// prior cursor and proposal, never accepts a mismatched checkpoint.
+pub fn ReconcileDownloadCheckpoint(directory:string,cursor:DownloadCursor,proposal:DownloadProposal)->CheckpointPublication{
+    if(!safeDirectory(directory)||!validProposal(cursor,proposal)||!ReconcileDownloadSegment(directory,cursor,proposal).Ok){return badCheckpoint("segment_not_verified","");}
+    const path=checkpointPath(directory,proposal.next);const text=DownloadCheckpointText(proposal.next);const data=readExactDownloadFile(path,text.AsBytes().Len());if(data.Len()!=text.AsBytes().Len()||!utf8.valid(data)||data.AsString()!=text){return badCheckpoint("checkpoint_mismatch_or_missing",path);}return checkpointReceipt(path,proposal.next);
+}
+// Diagnostic local fetch only; explicit cursor scope, no auto advancement or disk I/O.
+pub fn ReadDownloadWindowLocal(endpoint:string,cursor:DownloadCursor,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->RangeResult{
+    const window=NextDownloadWindow(cursor);if(!window.Ok||window.Complete||cursor.Plan.Host!=endpoint){return RangeFailure("invalid_download_cursor",false,0);}
+    return ReadRangeLocal(endpoint,cursor.Plan.Path,window.Start,window.Length,cursor.Plan.ETag,accessKey,secretKey,sessionToken,region,timestamp,timeoutMs);
 }

@@ -197,3 +197,27 @@ and during transfer proves refusal/unknown. See [exact receipt](https/README.md)
 Root HTTP lock upgraded by exact compiler to ec19cda, SHA256
 `916a2d0da77ef27797aecdb06e2fdc415826ef43fd9501d758cb379fc18e8cb0`.
 Root local plaintext stays one small final-part-only diagnostic.
+
+### Explicit resumable download segments
+
+`PlanDownload` binds caller-trusted exact host/raw path/strong ETag/total/
+window (nonempty object, ≤1MiB), `BeginDownload` creates offset0. Explicit
+`ReadDownloadWindowLocal` (synthetic loopback only) or trusted `RangeResult`,
+`ProposeDownloadWindow` validates exact total/ETag/end/length and SHA256
+chain. Proposal exposes no advanced cursor; its text/digest are pure
+candidates for an independent trusted sink. `PublishDownloadSegment` writes
+one exact new file in caller-owned canonical relative directory; existing
+entries are never overwritten or automatically accepted. `ReconcileDownloadSegment`
+re-reads only exact held regular file length/SHA. Then independent
+`PublishDownloadCheckpoint` rereads the segment and writes immutable
+identity+offset+chain checkpoint; `ReconcileDownloadCheckpoint` only accepts
+exact current segment/text. No directory scan or hidden deletion, no two-file
+transaction, power-loss guarantee or whole-file assembly. Keep prior trusted
+checkpoint until next success; restore needs independently trusted digest
+(no authentication if both text and expected digest are tampered). Snapshot
+content and directory trust caller-owned; same-size concurrent writes not
+atomically prevented. For TB-scale final file use future held writer, not
+millions of tiny segments by default. Actual strict9/482/78, pure VM/native2/2
+(two windows, tamper, 1TiB logical high offset) and native+VM owned storage
+fixture no-overwrite, occupied mismatch, crash reconciliation, invalid UTF8
+checkpoint and segment tamper refusal, 20KiB scratch per lane cleaned.

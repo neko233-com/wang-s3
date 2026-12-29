@@ -594,6 +594,248 @@
         "summary": "检查签名终止帧是否已消费。",
         "details": "终止后不允许Next。"
       }
+    },
+    {
+      "id": "wang-s3::class:DownloadPlan",
+      "en": {
+        "summary": "Exact trusted object representation and window geometry.",
+        "details": "Host/path/strong ETag/total/window bind SHA256 identity; nonempty object, ≤1MiB windows, no credentials stored."
+      },
+      "zh-CN": {
+        "summary": "精确信任对象表示及窗口几何。",
+        "details": "主机/路径/强ETag/总长/窗口绑定SHA256身份；非空对象、窗口≤1MiB，不存凭据。"
+      }
+    },
+    {
+      "id": "wang-s3::class:DownloadCursor",
+      "en": {
+        "summary": "Immutable bounded checkpoint cursor.",
+        "details": "Exact offset and digest chain, no prior segment scan or object snapshot claim."
+      },
+      "zh-CN": {
+        "summary": "不可变有界检查点游标。",
+        "details": "精确偏移及摘要链，不声明扫描历史段或对象快照。"
+      }
+    },
+    {
+      "id": "wang-s3::class:DownloadWindow",
+      "en": {
+        "summary": "Exact next logical window or completed marker.",
+        "details": "Int64 start/end, bounded int32 length; no data allocation."
+      },
+      "zh-CN": {
+        "summary": "精确下一逻辑窗口或完成标记。",
+        "details": "64位首末，有限32位长度，无数据分配。"
+      }
+    },
+    {
+      "id": "wang-s3::class:DownloadProposal",
+      "en": {
+        "summary": "Pure candidate for one authentic checked range.",
+        "details": "Exact SHA256 and before/after chain; advanced cursor private until publication."
+      },
+      "zh-CN": {
+        "summary": "一个可信受检范围的纯提案。",
+        "details": "精确SHA256及前后链，发布前新游标私有。"
+      }
+    },
+    {
+      "id": "wang-s3::class:SegmentPublication",
+      "en": {
+        "summary": "Exact verified segment receipt.",
+        "details": "Only no-overwrite write or explicit exact existing reconciliation create it."
+      },
+      "zh-CN": {
+        "summary": "精确已验证分段回执。",
+        "details": "仅不覆盖写入或显式精确现有内容对账产生。"
+      }
+    },
+    {
+      "id": "wang-s3::class:CheckpointPublication",
+      "en": {
+        "summary": "One explicit checkpoint publication/reconciliation receipt.",
+        "details": "Cursor only valid on Ok; no cross-file transaction or power-loss guarantee."
+      },
+      "zh-CN": {
+        "summary": "显式检查点发布/对账回执。",
+        "details": "仅Ok游标有效，不保证跨文件事务或断电。"
+      }
+    },
+    {
+      "id": "wang-s3::function:PlanDownload",
+      "en": {
+        "summary": "Bind exact nonempty object identity and bounded window.",
+        "details": "Strong quoted ETag from trusted metadata, explicit 1..1MiB window; no network."
+      },
+      "zh-CN": {
+        "summary": "绑定精确非空对象身份及有界窗口。",
+        "details": "可信元数据强带引号ETag，显式1字节至1MiB窗口，不联网。"
+      }
+    },
+    {
+      "id": "wang-s3::function:BeginDownload",
+      "en": {
+        "summary": "Create initial checked cursor.",
+        "details": "Offset0 and deterministic identity chain."
+      },
+      "zh-CN": {
+        "summary": "创建初始受检游标。",
+        "details": "偏移0及确定性身份链。"
+      }
+    },
+    {
+      "id": "wang-s3::function:DownloadCheckpointText",
+      "en": {
+        "summary": "Canonical bounded checkpoint text.",
+        "details": "No credentials or raw path; identity, next offset and chain."
+      },
+      "zh-CN": {
+        "summary": "规范有界检查点文本。",
+        "details": "不含凭据或原始路径，仅身份、下一偏移及链。"
+      }
+    },
+    {
+      "id": "wang-s3::function:DownloadCheckpointDigest",
+      "en": {
+        "summary": "Canonical checkpoint SHA256.",
+        "details": "Caller must keep expected digest independently trusted; no signature."
+      },
+      "zh-CN": {
+        "summary": "规范检查点SHA256。",
+        "details": "调用方独立信任预期摘要，非签名。"
+      }
+    },
+    {
+      "id": "wang-s3::function:RestoreDownloadCheckpoint",
+      "en": {
+        "summary": "Restore exact independently trusted checkpoint.",
+        "details": "Validate digest/scope/canonical aligned offset; no prior segment scan; cannot authenticate both text and tampered digest."
+      },
+      "zh-CN": {
+        "summary": "恢复精确独立信任检查点。",
+        "details": "校验摘要/范围/规范对齐偏移，不扫描历史段，不能认证同时篡改正文和摘要。"
+      }
+    },
+    {
+      "id": "wang-s3::function:NextDownloadWindow",
+      "en": {
+        "summary": "Calculate one exact range.",
+        "details": "Clamped final window or logical completion, no I/O."
+      },
+      "zh-CN": {
+        "summary": "计算一个精确范围。",
+        "details": "末窗口截取或逻辑完成，不IO。"
+      }
+    },
+    {
+      "id": "wang-s3::function:ProposeDownloadWindow",
+      "en": {
+        "summary": "Validate one exact authentic range and propose digest chain.",
+        "details": "Check total/ETag/end/length, no actual publication or cursor advancement."
+      },
+      "zh-CN": {
+        "summary": "校验一个可信精确范围并提出摘要链。",
+        "details": "校验总长/ETag/末尾/长度，不实际发布或推进游标。"
+      }
+    },
+    {
+      "id": "wang-s3::function:ProposedDownloadCheckpointText",
+      "en": {
+        "summary": "Pure candidate text for independent durable sink.",
+        "details": "No advanced cursor returned; caller trust/integrity policy still required."
+      },
+      "zh-CN": {
+        "summary": "独立存储的纯候选文本。",
+        "details": "不返回推进后游标，仍需调用方信任及完整性。"
+      }
+    },
+    {
+      "id": "wang-s3::function:ProposedDownloadCheckpointDigest",
+      "en": {
+        "summary": "Pure candidate checkpoint digest.",
+        "details": "For independent trusted sink receipt only, no durability assertion."
+      },
+      "zh-CN": {
+        "summary": "纯候选检查点摘要。",
+        "details": "仅供独立可信存储回执，不声明持久化。"
+      }
+    },
+    {
+      "id": "wang-s3::function:DownloadSegmentName",
+      "en": {
+        "summary": "Derive safe deterministic segment filename.",
+        "details": "Identity/offset only, not remote key or arbitrary path."
+      },
+      "zh-CN": {
+        "summary": "派生安全确定性分段文件名。",
+        "details": "仅身份及偏移，不采用远端键或任意路径。"
+      }
+    },
+    {
+      "id": "wang-s3::function:DownloadCheckpointName",
+      "en": {
+        "summary": "Derive immutable checkpoint filename.",
+        "details": "Identity and next offset, no remote path."
+      },
+      "zh-CN": {
+        "summary": "派生不可变检查点文件名。",
+        "details": "身份及下一偏移，不含远端路径。"
+      }
+    },
+    {
+      "id": "wang-s3::function:PublishDownloadSegment",
+      "en": {
+        "summary": "Atomically publish one new exact segment.",
+        "details": "Caller-owned canonical relative directory, ≤1MiB, data SHA exact; occupied rejected, no overwrite."
+      },
+      "zh-CN": {
+        "summary": "原子发布一个精确新段。",
+        "details": "调用方拥有规范相对目录、≤1MiB、精确SHA；占用拒绝，不覆盖。"
+      }
+    },
+    {
+      "id": "wang-s3::function:ReconcileDownloadSegment",
+      "en": {
+        "summary": "Explicitly verify exact existing segment.",
+        "details": "Read only one held regular file exact size/SHA; fail on mismatch, no changes."
+      },
+      "zh-CN": {
+        "summary": "显式验证精确现有段。",
+        "details": "仅持有普通文件精确大小/SHA，不匹配失败，不修改。"
+      }
+    },
+    {
+      "id": "wang-s3::function:PublishDownloadCheckpoint",
+      "en": {
+        "summary": "Publish independent immutable checkpoint after reread.",
+        "details": "Exact prior cursor/proposal/segment receipt, reverify bytes; no two-file atomicity."
+      },
+      "zh-CN": {
+        "summary": "重新读取后发布独立不可变检查点。",
+        "details": "精确前游标/提案/段回执，复核字节，不保证双文件原子性。"
+      }
+    },
+    {
+      "id": "wang-s3::function:ReconcileDownloadCheckpoint",
+      "en": {
+        "summary": "Explicitly accept exact already-published pair.",
+        "details": "Current segment bytes and checkpoint text must match trusted prior/proposal, no overwrite."
+      },
+      "zh-CN": {
+        "summary": "显式接受精确已发布文件对。",
+        "details": "当前段字节和文本必须匹配可信前态/提案，不覆盖。"
+      }
+    },
+    {
+      "id": "wang-s3::function:ReadDownloadWindowLocal",
+      "en": {
+        "summary": "Fetch one exact next local diagnostic range.",
+        "details": "Synthetic loopback only, signed strong If-Match; no auto advance/persist or production credentials."
+      },
+      "zh-CN": {
+        "summary": "读取一个精确本机诊断窗口。",
+        "details": "仅合成回环，签名强If-Match，不自动推进持久化或真实凭据。"
+      }
     }
   ]
 }
