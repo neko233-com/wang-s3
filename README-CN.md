@@ -33,3 +33,13 @@ TLS、Windows/Linux原生执行、multipart、ListObjectsV2、吞吐量。
 可选[原生TLS1.3 HTTPS子包](https/README-CN.md)已实际通过Kiri Linux x64
 静态9/9。根包继续TLS-free，共用精确PrepareRange及ValidateRangeResponse；
 无真实AWS或其他平台验收。
+
+### 显式 ListObjectsV2 分页
+
+`ListSpec` 绑定桶/前缀/分隔符、1–256项及调用方持有的不透明令牌；
+签名一次编码；仅合成回环网络。纯XML解码256KiB，仅五种预定义实体，
+拒绝DTD、外部实体、CDATA、未知属性、Owner/校验和扩展或部分结果。
+键、前缀、分隔符URL解码一次，令牌绝不URL解码；校验桶、返回范围、
+计数、媒体类型、令牌重复及精确64位大小。无自动分页、快照、真实AWS、
+目录桶、远程明文；签名请求目标长度进一步限制令牌。严格8/306/54，
+纯VM/Native各3/3，独立HMAC报文各8/8，仅1TiB逻辑元数据。

@@ -115,3 +115,20 @@ acceptance. Shared root PrepareRange/ValidateRangeResponse provide the
 same range metadata policy without copying body; validated status/header
 map must originate from a complete already-checked HTTP response.
 Actual synthetic native Kiri9/9, root VM/native5/5 and local7/7 each.
+
+### Explicit ListObjectsV2 page
+
+`ListSpec` binds bucket/prefix/delimiter, 1–256 entries and caller-owned opaque
+continuation. `PrepareListObjects` signs one raw token exactly once.
+`ListObjectsLocal` only admits synthetic loopback; `DecodeListObjects` /
+`ValidateListResponse` pure page decoding accepts a constrained general-purpose
+S3 XML schema (256KiB body, five predefined XML entities, no DTD, external
+entities, CDATA, arbitrary attributes, Owner/checksum extensions or partial
+results). URL decode keys/prefix/delimiter once, never the continuation token.
+Exact bucket, echo, count, media, token progression, duplicate and 64-bit size
+checks. No automatic pagination/snapshot, no live AWS, directory buckets or
+remote plaintext. Signed target limit may further restrict token/prefix length.
+Official protocol: https://docs.aws.amazon.com/AmazonS3/latest/API/API_ListObjectsV2.html
+Actual Wang 1.0.10 frozen b0f1664 strict8/306/54; VM/native pure 3/3 each and
+independent HMAC HTTP page/continuation/error/scope/media/redirect/truncate
+8/8 each; 1TiB logical metadata only, bounded synthetic XML.

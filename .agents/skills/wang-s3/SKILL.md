@@ -37,3 +37,10 @@ and --check; unknown declarations stay structural only.
   root/child and exact HTTP root/child; root remains diagnostic local only.
   Shared PrepareRange/ValidateRangeResponse validate exact range metadata
   and give no transport authentication or body ownership by themselves.
+
+- ListObjectsLocal / PrepareListObjects / DecodeListObjects: one page,
+  explicit ListSpec, max256 and 256KiB XML, exact echoes and opaque token
+  (never URL-decode token). Do not auto-page, log tokens or claim snapshot.
+  `wang test tests/ListObjects.test.wang --strict -j 1` plus `--native`;
+  `WANG_GATE_COMPILER=wang python3 -B integration/RunListPeer.py`.
+  Only synthetic loopback; HTTPS typed page gate is separate.

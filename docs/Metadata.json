@@ -121,6 +121,83 @@
         "summary": "校验完整HTTP范围元数据。",
         "details": "要求206、精确边界及报告的正文长度和强ETag；要求已校验HTTP解析器，不认证对端。"
       }
+    },
+    {
+      "id": "wang-s3::class:ListSpec",
+      "en": {
+        "summary": "Exact bucket, prefix, delimiter and page cap.",
+        "details": "1–256 entries; continuation token is opaque, HTTP target cap also applies."
+      },
+      "zh-CN": {
+        "summary": "精确桶、前缀、分隔符及分页上限。",
+        "details": "每页1–256项；令牌不透明，并受HTTP目标长度限制。"
+      }
+    },
+    {
+      "id": "wang-s3::class:ListedObject",
+      "en": {
+        "summary": "One object metadata receipt.",
+        "details": "Exact signed 64-bit size up to 5TiB, opaque quoted ETag, timestamp and storage labels."
+      },
+      "zh-CN": {
+        "summary": "单个对象元数据。",
+        "details": "精确64位大小不超过5TiB，带引号不透明ETag、时间及存储类型。"
+      }
+    },
+    {
+      "id": "wang-s3::class:ListPage",
+      "en": {
+        "summary": "One bounded list page.",
+        "details": "No partial entries on failure; caller explicitly uses NextToken; not a snapshot."
+      },
+      "zh-CN": {
+        "summary": "单个有界列表页。",
+        "details": "失败无部分条目；调用方显式使用NextToken，非快照。"
+      }
+    },
+    {
+      "id": "wang-s3::function:PrepareListObjects",
+      "en": {
+        "summary": "Sign exactly one ListObjectsV2 request.",
+        "details": "Raw prefix and continuation token encoded once; explicit matching bucket path, no I/O."
+      },
+      "zh-CN": {
+        "summary": "签名一个ListObjectsV2请求。",
+        "details": "原始前缀及令牌只编码一次；显式匹配桶路径，不执行IO。"
+      }
+    },
+    {
+      "id": "wang-s3::function:DecodeListObjects",
+      "en": {
+        "summary": "Strict bounded XML page decoding.",
+        "details": "256KiB exact schema, five predefined entities only, exact echoed scope/count and opaque token, no partial."
+      },
+      "zh-CN": {
+        "summary": "严格有界XML分页解码。",
+        "details": "256KiB精确结构，仅五种预定义实体，匹配返回范围及计数，保留不透明令牌，失败无部分条目。"
+      }
+    },
+    {
+      "id": "wang-s3::function:ValidateListResponse",
+      "en": {
+        "summary": "Validate status and XML media before page decoding.",
+        "details": "Only complete checked HTTP200 XML; no transport authentication itself."
+      },
+      "zh-CN": {
+        "summary": "校验状态及XML媒体类型后解码。",
+        "details": "仅完整已检查HTTP200 XML，本身不提供传输认证。"
+      }
+    },
+    {
+      "id": "wang-s3::function:ListObjectsLocal",
+      "en": {
+        "summary": "Explicit signed synthetic localhost page.",
+        "details": "Only 127.0.0.1:port and one request; no redirect/replay, never production credentials."
+      },
+      "zh-CN": {
+        "summary": "显式签名本机合成列表页。",
+        "details": "仅127.0.0.1:port，单次请求，无跳转重放，不使用真实凭据。"
+      }
     }
   ]
 }
