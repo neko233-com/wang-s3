@@ -88,6 +88,39 @@
         "summary": "读取精确有界范围窗口。",
         "details": "1字节至1MiB，64位逻辑偏移，精确206范围强ETag正文长度，后续签名If-Match。"
       }
+    },
+    {
+      "id": "wang-s3::class:RangeValidation",
+      "en": {
+        "summary": "Pure bounded range metadata receipt.",
+        "details": "Exact total/end/ETag or rejection; no body or transport, no identity or checksum guarantee."
+      },
+      "zh-CN": {
+        "summary": "纯有界范围元数据回执。",
+        "details": "精确总长度末尾ETag或拒绝；无正文及传输，无身份或校验和保证。"
+      }
+    },
+    {
+      "id": "wang-s3::function:PrepareRange",
+      "en": {
+        "summary": "Prepare exact signed GET window.",
+        "details": "Valid bounded range, explicit strong If-Match after initial zero offset; no transport."
+      },
+      "zh-CN": {
+        "summary": "准备精确签名GET窗口。",
+        "details": "合法有界窗口，初始零偏移后显式强If-Match；无传输。"
+      }
+    },
+    {
+      "id": "wang-s3::function:ValidateRangeResponse",
+      "en": {
+        "summary": "Validate completed HTTP range metadata.",
+        "details": "Require 206, exact bounds and reported body length with strong ETag. Requires already checked HTTP parser; does not authenticate peer."
+      },
+      "zh-CN": {
+        "summary": "校验完整HTTP范围元数据。",
+        "details": "要求206、精确边界及报告的正文长度和强ETag；要求已校验HTTP解析器，不认证对端。"
+      }
     }
   ]
 }

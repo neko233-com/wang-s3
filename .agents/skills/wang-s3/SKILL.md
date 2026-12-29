@@ -33,3 +33,7 @@ credentials only. 1TiB logical fixture reads four real bytes. Compiler and
 exact previous receipts in README. No live cloud/remote/TLS/platform claim.
 Use Wang external API tool, metadata docs/Metadata.json, profile wang-s3-api
 and --check; unknown declarations stay structural only.
+- Optional native verified TLS1.3 child at https/README.md, same source
+  root/child and exact HTTP root/child; root remains diagnostic local only.
+  Shared PrepareRange/ValidateRangeResponse validate exact range metadata
+  and give no transport authentication or body ownership by themselves.

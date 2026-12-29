@@ -1,0 +1,27 @@
+{
+  "format": "wang-api-metadata/1",
+  "entries": [
+    {
+      "id": "wang-s3-https::function:FetchVerified",
+      "en": {
+        "summary": "Fetch bounded explicitly verified HTTPS request.",
+        "details": "Native Linux x64 TLS1.3; independently trusted host/name/numeric endpoint/DER CA; signed full payload, no redirect, retry or plaintext fallback; no POST."
+      },
+      "zh-CN": {
+        "summary": "执行有界显式已验证HTTPS请求。",
+        "details": "原生Linux x64 TLS1.3；独立可信主机名称数字端点DER CA；完整载荷签名，无跳转重试或明文后备；无POST。"
+      }
+    },
+    {
+      "id": "wang-s3-https::function:ReadRangeVerified",
+      "en": {
+        "summary": "Read one verified signed HTTPS range window.",
+        "details": "Same exact 1MiB range and strong ETag/If-Match policy, no whole-object allocation or file writing; endpoint/name/CA verified first."
+      },
+      "zh-CN": {
+        "summary": "读取一个已验证签名HTTPS范围窗口。",
+        "details": "相同精确1MiB范围及强ETag/If-Match策略；无全对象分配或文件写入；先验证端点名称CA。"
+      }
+    }
+  ]
+}

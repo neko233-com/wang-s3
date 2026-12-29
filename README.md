@@ -105,3 +105,13 @@ implementation declarations and three global initializers omitted. Both
 the compiler above; no secret/global initializers or absolute paths exported.
 Reproduce using `python3 -B tools/GenerateApi.py --wang-root ../wang --wang <compiler>`,
 then add `--check` using the reviewed exact source/cache.
+
+## Optional verified HTTPS child
+
+See [wang-s3-https](https/README.md) for explicit native Linux x64 TLS1.3
+transport. Parent/child same-source lock and exact HTTP root+child;
+no DNS, insecure fallback, automatic redirect/replay or real AWS
+acceptance. Shared root PrepareRange/ValidateRangeResponse provide the
+same range metadata policy without copying body; validated status/header
+map must originate from a complete already-checked HTTP response.
+Actual synthetic native Kiri9/9, root VM/native5/5 and local7/7 each.

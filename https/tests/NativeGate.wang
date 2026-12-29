@@ -1,0 +1,24 @@
+import s3;
+import s3_https;
+import fs;
+const Access:string="EXAMPLEACCESS";
+const Secret:string="synthetic-local-secret";
+const Token:string="synthetic-token";
+const Date:string="20261229T000000Z";
+const Region:string="us-east-1";
+fn main(){
+    const args=Os.Args();AssertEq(args.Len(),4);const mode=args[0];const endpoint=args[1];const host=args[2];const ca=Crypto.HexDecodeBytes(fs.read_bytes(args[3]));
+    var name="localhost";if(mode=="wrong_name"){name="wrong.example";}
+    if(mode=="put"||mode=="wrong_ca"||mode=="wrong_name"||mode=="scope"||mode=="redirect"){
+        const query:List<s3.QueryParameter> = List.New();query.Push(s3.Query("versionId","a+b"));
+        const headers:Map<string,string> = Map.New();headers.Set("Content-Type","application/octet-stream");
+        if(mode=="scope"){name="different.example";}
+        const result=s3_https.FetchVerified("PUT",host,endpoint,name,ca,"/bucket/空 %//object",query,headers,Crypto.HexDecodeBytes("00ff807f"),Access,Secret,Token,Region,Date,1000,1024);
+        if(mode=="put"){Assert(result.Ok&&!result.UnknownOutcome);AssertEq(result.ETag,"\"object-v1\"");}
+        else{Assert(!result.Ok&&!result.UnknownOutcome&&result.Data.Len()==0);}
+        return;
+    }
+    const range=s3_https.ReadRangeVerified(host,endpoint,name,ca,"/bucket/large",1099511627772,4,"\"object-v1\"",Access,Secret,Token,Region,Date,1000);
+    if(mode=="range"){Assert(range.Ok&&!range.UnknownOutcome);AssertEq(range.Total,1099511627776);AssertEq(range.End,1099511627775);AssertEq(Crypto.HexEncode(range.Data),"00ff807f");}
+    else{Assert(!range.Ok&&range.Data.Len()==0);if(mode=="duplicate"||mode=="truncate"){Assert(range.UnknownOutcome);}else{Assert(!range.UnknownOutcome);}}
+}

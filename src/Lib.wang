@@ -4,6 +4,7 @@ import utf8;
 pub class QueryParameter { Name:string; Value:string; }
 pub class SignedRequest { Ok:bool; Error:string; Method:string; Target:string; Headers:Map<string,string>; }
 pub class ObjectResult { Ok:bool; UnknownOutcome:bool; Status:int64; Error:string; Data:bytes; ETag:string; }
+pub class RangeValidation { Ok:bool; Error:string; ETag:string; Total:int64; End:int64; }
 pub class RangeResult { Ok:bool; UnknownOutcome:bool; Status:int64; Error:string; Data:bytes; ETag:string; Total:int64; End:int64; }
 const MaxPayload:int32=917504;
 const MaxWindow:int32=1048576;
@@ -143,24 +144,41 @@ fn StrongETag(tag:string)->bool {
     return true;
 }
 fn RangeFailure(code:string,uncertain:bool,status:int64)->RangeResult{return new RangeResult{Ok:false,UnknownOutcome:uncertain,Status:status,Error:code,Data:Bytes.New(0),ETag:"",Total:-1,End:-1};}
-// Windowed large-object reads require explicit version identity after the first request.
-pub fn ReadRangeLocal(endpoint:string,path:string,start:int64,count:int32,expectedETag:string,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->RangeResult{
-    if(!Loopback(endpoint)||start<0||count<1||count>MaxWindow||start>9223372036854775807-(count as int64)||timeoutMs<1||timeoutMs>60000||(expectedETag!=""&&!StrongETag(expectedETag))||(start>0&&expectedETag=="")){return RangeFailure("invalid_range",false,0);}
-    for segment in path.Split("/"){if(segment=="."||segment==".."){return RangeFailure("ambiguous_path",false,0);}}
+fn ValidRange(start:int64,count:int32,expectedETag:string)->bool{
+    return start>=0&&count>=1&&count<=MaxWindow&&start<=9223372036854775807-(count as int64)&&(expectedETag==""||StrongETag(expectedETag))&&(start==0||expectedETag!="");
+}
+// Reuse the exact signature and range policy across independently trusted transports.
+pub fn PrepareRange(host:string,path:string,start:int64,count:int32,expectedETag:string,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string)->SignedRequest{
+    if(!ValidRange(start,count,expectedETag)){return SignFailure("invalid_range");}
+    for segment in path.Split("/"){if(segment=="."||segment==".."){return SignFailure("ambiguous_path");}}
     const headers:Map<string,string> = Map.New();
     const last=start+(count as int64)-1;headers.Set("range","bytes="+ToString(start)+"-"+ToString(last));
     if(expectedETag!=""){headers.Set("if-match",expectedETag);}
-    const query:List<QueryParameter> = List.New();const body=Bytes.New(0);
-    const request=Sign("GET",endpoint,path,query,headers,body,accessKey,secretKey,sessionToken,region,timestamp);
+    const query:List<QueryParameter> = List.New();
+    return Sign("GET",host,path,query,headers,Bytes.New(0),accessKey,secretKey,sessionToken,region,timestamp);
+}
+fn RangeValidationFailure(code:string)->RangeValidation{return new RangeValidation{Ok:false,Error:code,ETag:"",Total:-1,End:-1};}
+// Accept only a complete already-checked HTTP response. Caller owns actual
+// body and transport authentication; this does not establish either itself.
+pub fn ValidateRangeResponse(status:int64,headers:Map<string,string>,bodyLength:int32,start:int64,count:int32,expectedETag:string)->RangeValidation{
+    if(!ValidRange(start,count,expectedETag)||bodyLength<0||bodyLength>count){return RangeValidationFailure("invalid_range");}
+    if(status!=206||!headers.Has("content-range")||!headers.Has("etag")){return RangeValidationFailure("range_status_or_metadata");}
+    const hdr=headers.Get("content-range");const tag=headers.Get("etag");
+    if(!hdr.StartsWith("bytes ")||!StrongETag(tag)||(expectedETag!=""&&tag!=expectedETag)){return RangeValidationFailure("range_identity");}
+    const split=hdr.Substr(6,hdr.Len()-6).Split("/");if(split.Len()!=2){return RangeValidationFailure("range_metadata");}
+    const bounds=split.Get(0).Split("-");if(bounds.Len()!=2){return RangeValidationFailure("range_metadata");}
+    const first=ParseDecimal(bounds.Get(0));const end=ParseDecimal(bounds.Get(1));const total=ParseDecimal(split.Get(1));const last=start+(count as int64)-1;
+    if(first!=start||end<first||total<=end||end>last||(end!=last&&end!=total-1)||end-first+1!=bodyLength){return RangeValidationFailure("range_mismatch");}
+    return new RangeValidation{Ok:true,Error:"",ETag:tag,Total:total,End:end};
+}
+// Windowed large-object reads require explicit version identity after the first request.
+pub fn ReadRangeLocal(endpoint:string,path:string,start:int64,count:int32,expectedETag:string,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->RangeResult{
+    if(!Loopback(endpoint)||timeoutMs<1||timeoutMs>60000){return RangeFailure("invalid_range",false,0);}
+    const request=PrepareRange(endpoint,path,start,count,expectedETag,accessKey,secretKey,sessionToken,region,timestamp);
     if(!request.Ok){return RangeFailure(request.Error,false,0);}
-    const reply=http.FetchBytesBounded("GET","http://"+endpoint+request.Target,request.Headers,body,endpoint,timeoutMs,count+65536);
+    const reply=http.FetchBytesBounded("GET","http://"+endpoint+request.Target,request.Headers,Bytes.New(0),endpoint,timeoutMs,count+65536);
     if(!reply.TransportOk){return RangeFailure("transport_failed",reply.UnknownOutcome,reply.Response.Status);}
-    if(reply.Response.Status!=206||!reply.Response.Headers.Has("content-range")||!reply.Response.Headers.Has("etag")){return RangeFailure("range_status_or_metadata",false,reply.Response.Status);}
-    const hdr=reply.Response.Headers.Get("content-range");const tag=reply.Response.Headers.Get("etag");
-    if(!hdr.StartsWith("bytes ")||!StrongETag(tag)||(expectedETag!=""&&tag!=expectedETag)){return RangeFailure("range_identity",false,206);}
-    const split=hdr.Substr(6,hdr.Len()-6).Split("/");if(split.Len()!=2){return RangeFailure("range_metadata",false,206);}
-    const bounds=split.Get(0).Split("-");if(bounds.Len()!=2){return RangeFailure("range_metadata",false,206);}
-    const first=ParseDecimal(bounds.Get(0));const end=ParseDecimal(bounds.Get(1));const total=ParseDecimal(split.Get(1));
-    if(first!=start||end<first||total<=end||end>last||(end!=last&&end!=total-1)||end-first+1!=reply.Response.Body.Len()||reply.Response.Body.Len()>count){return RangeFailure("range_mismatch",false,206);}
-    return new RangeResult{Ok:true,UnknownOutcome:false,Status:206,Error:"",Data:reply.Response.Body,ETag:tag,Total:total,End:end};
+    const result=ValidateRangeResponse(reply.Response.Status,reply.Response.Headers,reply.Response.Body.Len(),start,count,expectedETag);
+    if(!result.Ok){return RangeFailure(result.Error,false,reply.Response.Status);}
+    return new RangeResult{Ok:true,UnknownOutcome:false,Status:206,Error:"",Data:reply.Response.Body,ETag:result.ETag,Total:result.Total,End:result.End};
 }

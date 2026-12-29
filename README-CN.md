@@ -29,3 +29,7 @@ VM/Native各7/7。只产生4字节范围测试载荷，未申请1TiB磁盘。
 TLS、Windows/Linux原生执行、multipart、ListObjectsV2、吞吐量。
 
 参见 [英文完整命令](README.md)、[PLAN](PLAN.md)。
+
+可选[原生TLS1.3 HTTPS子包](https/README-CN.md)已实际通过Kiri Linux x64
+静态9/9。根包继续TLS-free，共用精确PrepareRange及ValidateRangeResponse；
+无真实AWS或其他平台验收。

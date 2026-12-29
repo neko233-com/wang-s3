@@ -1,0 +1,79 @@
+# wang-s3-https (optional native TLS child)
+
+English | [简体中文](README-CN.md) | [API (EN)](docs/api/en/index.html) | [API (中文)](docs/api/zh-CN/index.html)
+
+Native Linux x64 musl optional verified TLS1.3 transport for root S3 signed
+requests. Ordinary wang-s3 remains TLS-free and its plaintext helper stays
+diagnostic loopback-only. Root pure signer and range validation are shared,
+without body reallocation. This is an actual verified native HTTPS wire
+path against a synthetic independent peer, **not real AWS S3 integration**.
+
+`FetchVerified(method,host,endpoint,trustedName,caDer,path,query,headers,body,
+accessKey,secretKey,sessionToken,region,timestamp,timeoutMs,maxResponseBytes)`
+signs the exact raw path/query/body using root S3. Caller independently
+supplies trusted HTTPS server name and numeric IPv4:port endpoint (same
+port), exact signed HTTP Host, one trusted DER root CA, region and timestamp.
+No DNS or automatic credential lookup. GET/HEAD/PUT/DELETE only; POST refused
+until multipart completion semantics. Use explicitly authorized trusted
+deployment credentials only if actual service acceptance has been established;
+tests use synthetic credentials, never log signed headers/token/key.
+The underlying HTTP HTTPS adapter verifies TLS1.3 peer name/SAN/CA and
+HTTP/1.1 ALPN **before sending any signed application data**. No fallback,
+redirect, retry, trust bypass, credential replay, real-cloud claim. Trust/
+admission/dial failure means known nondispatch; attempted I/O/framing failure
+unknown; never replay writes automatically.
+
+`ReadRangeVerified(...,start,count,expectedETag,...)` uses the same root
+`PrepareRange`/ `ValidateRangeResponse` exact 1MiB window, signed If-Match
+after first zero offset, exact 206/Content-Range/body size and one strong
+quoted ETag. ETag is representation identity, not checksum. No whole-object
+allocation, file persistence or resume policy. Shared bounds root signature
+single-payload≤896KiB, response wire≤4MiB, whole TLS deadline1..60000ms.
+No large real asset test, multipart or AWS list/XML yet.
+
+## Exact source and native opt-in
+
+Consumer declares exact public named refs together (both root/child pairs
+must share each respective immutable source):
+
+```toml
+s3 = { git = "https://github.com/neko233-com/wang-s3", branch = "main" }
+s3_https = { git_package = { origin = "https://github.com/neko233-com/wang-s3", branch = "main", subdir = "https" } }
+http = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
+https = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }
+```
+
+Install with `wang get . --install s3_https --commit <reviewed same-source S3 SHA>
+--install https --commit 10438542735efc1cada32c6839fe6da36e35032d --reachable`.
+The root S3 declaring lock requires that exact HTTP source. Child deliberately
+does not commit a self-referential future root lock. Do not implicitly change
+pins or install incompatible HTTP child source. Only explicit native
+x86_64-unknown-linux-musl with trusted exact static TLS archive and unwind.
+VM/WBC/other native targets unsupported. No system CA bundle, DNS, HTTP2/3,
+credential provider or real AWS service verification.
+
+Replay local gate: set absolute reviewed `WANG_GATE_COMPILER`,
+`WANG_TLS_STATIC_ARCHIVE`, `WANG_TLS_UNWIND_ARCHIVE`; invoke
+`https/scripts/RunNativeGate.sh <reviewed S3 SHA>`. Uses isolated source cache,
+no framework/TLS archive rebuild, independent Go stdlib peer, ephemeral CA,
+Kiri cached ubuntu Linux x64 network-none, 256MiB/one CPU, no host port.
+No large download or credentials; cleanup only owned scratch.
+
+## Actual receipt
+
+Exact Wang1.0.10 compiler `b0f1664c7dc80e63d75d9bc056843f7ec85a7c25c75868f59c0381fcb2a8baed`,
+trusted TLS archive `9bda5bfc1e5182466f9e6c549024d1f9ea379581528a81cf1ae3f8aca7ab0292`,
+unwind `18ad5e6b1b383da0f07b64e94f68f20021412490d38835e99268569a03c7f449`,
+static Linux x64 client ELF `4b0503c7285485a1320c4204e452a6497403d61da611c32171e6c0e5871885d6`.
+Strict consumer (12 modules,391 functions,58 structs); actual Kiri independent
+TLS1.3 peer9/9: verified SNI/ALPN and exact binary PUT/query SigV4,
+1TiB logical range with 4-byte payload, wrong CA, wrong name/SAN, mismatched
+URL name predispatch no socket, 302 no replay, wrong ETag, duplicate ETag,
+truncated body. Trust failures do not exchange HTTP application bytes.
+Exact reviewed HTTP archive and production S3 root/child source snapshot in
+owned temporary local path graph for native proof; 19MiB scratch removed,
+Kiri container auto-removed. No real S3/AWS, remote credential use, macOS
+or Windows native TLS acceptance. Root VM/native targeted5/5 and all seven
+loopback scenarios each rerun with shared range refactor. Child compiler API
+4 declarations/2 reviewed supported-facing/2 structural, both anchors and
+deterministic generation Check, root33/11/22.

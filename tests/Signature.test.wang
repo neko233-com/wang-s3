@@ -42,3 +42,16 @@ fn AdmissionRejectsMalformedInputs(){
     Assert(!s3.FetchLocal("GET","192.0.2.1:80","/",query,headers,data,Access,Secret,"","us-east-1",Timestamp,100,128).Ok);
     Assert(!s3.ReadRangeLocal("127.0.0.1:9","/object",1,1,"",Access,Secret,"","us-east-1",Timestamp,100).Ok);
 }
+@Test
+fn SharedRangeMetadataPolicy(){
+    const ready=s3.PrepareRange("localhost:443","/bucket/large",1099511627772,4,"\"object-v1\"",Access,Secret,"","us-east-1",Timestamp);
+    Assert(ready.Ok);AssertEq(ready.Headers.Get("range"),"bytes=1099511627772-1099511627775");AssertEq(ready.Headers.Get("if-match"),"\"object-v1\"");
+    Assert(!s3.PrepareRange("localhost:443","/bucket/large",1,4,"",Access,Secret,"","us-east-1",Timestamp).Ok);
+    Assert(!s3.PrepareRange("localhost:443","/bucket/large",9223372036854775807,4,"\"object-v1\"",Access,Secret,"","us-east-1",Timestamp).Ok);
+    const headers:Map<string,string> = Map.New();headers.Set("content-range","bytes 1099511627772-1099511627775/1099511627776");headers.Set("etag","\"object-v1\"");
+    const valid=s3.ValidateRangeResponse(206,headers,4,1099511627772,4,"\"object-v1\"");
+    Assert(valid.Ok);AssertEq(valid.Total,1099511627776);
+    Assert(!s3.ValidateRangeResponse(206,headers,3,1099511627772,4,"\"object-v1\"").Ok);
+    Assert(!s3.ValidateRangeResponse(206,headers,4,1099511627772,4,"\"different\"").Ok);
+    Assert(!s3.ValidateRangeResponse(200,headers,4,1099511627772,4,"\"object-v1\"").Ok);
+}

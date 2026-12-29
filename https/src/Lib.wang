@@ -1,0 +1,30 @@
+import s3;
+import https;
+
+fn ObjectFailure(code:string,uncertain:bool,status:int64)->s3.ObjectResult{return new s3.ObjectResult{Ok:false,UnknownOutcome:uncertain,Status:status,Error:code,Data:Bytes.New(0),ETag:""};}
+fn RangeFailure(code:string,uncertain:bool,status:int64)->s3.RangeResult{return new s3.RangeResult{Ok:false,UnknownOutcome:uncertain,Status:status,Error:code,Data:Bytes.New(0),ETag:"",Total:-1,End:-1};}
+// host provides the exact signed HTTP Host, including explicit port if used.
+// trustedName, endpoint and DER CA must come independently from trusted
+// deployment configuration. HTTPS adapter validates URL/identity/port.
+pub fn FetchVerified(method:string,host:string,endpoint:string,trustedName:string,caDer:bytes,path:string,query:List<s3.QueryParameter>,headers:Map<string,string>,body:bytes,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32,maxResponseBytes:int32)->s3.ObjectResult {
+    if(method=="POST"||timeoutMs<1||timeoutMs>60000||maxResponseBytes<1||maxResponseBytes>4194304||caDer.Len()<1||caDer.Len()>16384){return ObjectFailure("invalid_https_policy",false,0);}
+    for segment in path.Split("/"){if(segment=="."||segment==".."){return ObjectFailure("ambiguous_path",false,0);}}
+    const request=s3.Sign(method,host,path,query,headers,body,accessKey,secretKey,sessionToken,region,timestamp);
+    if(!request.Ok){return ObjectFailure(request.Error,false,0);}
+    const reply=https.FetchBytesBounded(method,"https://"+host+request.Target,request.Headers,body,endpoint,trustedName,caDer,timeoutMs,maxResponseBytes);
+    if(!reply.TransportOk){return ObjectFailure("transport_or_trust_failed",reply.UnknownOutcome,reply.Response.Status);}
+    const status=reply.Response.Status;
+    if(!reply.Response.Ok){return ObjectFailure("http_status",false,status);}
+    var tag="";if(reply.Response.Headers.Has("etag")){tag=reply.Response.Headers.Get("etag");}
+    return new s3.ObjectResult{Ok:true,UnknownOutcome:false,Status:status,Error:"",Data:reply.Response.Body,ETag:tag};
+}
+pub fn ReadRangeVerified(host:string,endpoint:string,trustedName:string,caDer:bytes,path:string,start:int64,count:int32,expectedETag:string,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->s3.RangeResult{
+    if(timeoutMs<1||timeoutMs>60000||caDer.Len()<1||caDer.Len()>16384){return RangeFailure("invalid_https_policy",false,0);}
+    const request=s3.PrepareRange(host,path,start,count,expectedETag,accessKey,secretKey,sessionToken,region,timestamp);
+    if(!request.Ok){return RangeFailure(request.Error,false,0);}
+    const reply=https.FetchBytesBounded("GET","https://"+host+request.Target,request.Headers,Bytes.New(0),endpoint,trustedName,caDer,timeoutMs,count+65536);
+    if(!reply.TransportOk){return RangeFailure("transport_or_trust_failed",reply.UnknownOutcome,reply.Response.Status);}
+    const result=s3.ValidateRangeResponse(reply.Response.Status,reply.Response.Headers,reply.Response.Body.Len(),start,count,expectedETag);
+    if(!result.Ok){return RangeFailure(result.Error,false,reply.Response.Status);}
+    return new s3.RangeResult{Ok:true,UnknownOutcome:false,Status:206,Error:"",Data:reply.Response.Body,ETag:result.ETag,Total:result.Total,End:result.End};
+}
