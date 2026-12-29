@@ -254,7 +254,7 @@ pub fn DecodeListObjects(data:bytes,spec:ListSpec)->ListPage{
             if(objects.Len()+prefixes.Len()>=spec.MaxKeys){return listFailure("list_count_limit",200,false);}
             const fields=readXmlFields(cursor,"Contents",objectNames);if(!fields.Ok||!fields.Values.Has("Key")||!fields.Values.Has("Size")||!fields.Values.Has("ETag")||!fields.Values.Has("LastModified")||!fields.Values.Has("StorageClass")){return listFailure("invalid_object",200,false);}
             const key=decodeListKey(fields.Values.Get("Key"));const size=ParseDecimal(fields.Values.Get("Size"));const tag=fields.Values.Get("ETag");const modified=fields.Values.Get("LastModified");const storage=fields.Values.Get("StorageClass");
-            if(!key.Ok||key.Value==""||!key.Value.StartsWith(spec.Prefix)||seen.Has(key.Value)||size<0||size>5497558138880||!StrongETag(tag)||modified.Len()<1||modified.Len()>64||storage.Len()<1||storage.Len()>64){return listFailure("invalid_object",200,false);}
+            if(!key.Ok||key.Value==""||!key.Value.StartsWith(spec.Prefix)||seen.Has(key.Value)||size<0||size>53687091200000||!StrongETag(tag)||modified.Len()<1||modified.Len()>64||storage.Len()<1||storage.Len()>64){return listFailure("invalid_object",200,false);}
             seen.Set(key.Value,true);objects.Push(new ListedObject{Key:key.Value,Size:size,ETag:tag,LastModified:modified,StorageClass:storage});continue;
         }
         if(raw=="CommonPrefixes"){
@@ -291,3 +291,81 @@ pub fn ValidateListResponse(status:int64,headers:Map<string,string>,data:bytes,s
     const media=headers.Get("content-type").Split(";").Get(0).Trim().ToLower();if(media!="application/xml"&&media!="text/xml"){return listFailure("invalid_list_media",status,false);}
     return DecodeListObjects(data,spec);
 }
+
+// Pure multipart state machine. No remote object mutation is implicit.
+pub class MultipartPlan { Ok:bool; Error:string; Bucket:string; Key:string; TotalSize:int64; PartSize:int64; PartCount:int32; }
+pub class MultipartPart { Ok:bool; Error:string; Number:int32; Offset:int64; Length:int64; Final:bool; }
+pub class PartReceipt { Number:int32; Length:int64; ETag:string; }
+pub class MultipartState { Ok:bool; Error:string; Phase:string; Plan:MultipartPlan; UploadId:string; Parts:List<PartReceipt>; ETag:string; }
+pub class MultipartRequest { Ok:bool; Error:string; Request:SignedRequest; Body:bytes; }
+fn badMultipartPlan(code:string)->MultipartPlan{return new MultipartPlan{Ok:false,Error:code,Bucket:"",Key:"",TotalSize:0,PartSize:0,PartCount:0};}
+pub fn PlanMultipart(bucket:string,key:string,totalSize:int64,partSize:int64)->MultipartPlan{
+    const scope=new ListSpec{Bucket:bucket,Prefix:"",Delimiter:"",Token:"",MaxKeys:1};
+    if(!listScope(scope)||key==""||key.AsBytes().Len()>1024||!ValidUtf8(key)||totalSize<1||totalSize>53687091200000||partSize<5242880||partSize>5368709120){return badMultipartPlan("invalid_multipart_plan");}
+    for segment in key.Split("/"){if(segment=="."||segment==".."){return badMultipartPlan("ambiguous_path");}}
+    const count=(totalSize-1)/partSize+1;if(count>10000){return badMultipartPlan("part_count_limit");}
+    return new MultipartPlan{Ok:true,Error:"",Bucket:bucket,Key:key,TotalSize:totalSize,PartSize:partSize,PartCount:count as int32};
+}
+fn validMultipartPlan(plan:MultipartPlan)->bool{const check=PlanMultipart(plan.Bucket,plan.Key,plan.TotalSize,plan.PartSize);return plan.Ok&&check.Ok&&check.PartCount==plan.PartCount;}
+pub fn MultipartWindow(plan:MultipartPlan,number:int32)->MultipartPart{
+    if(!validMultipartPlan(plan)||number<1||number>plan.PartCount){return new MultipartPart{Ok:false,Error:"invalid_part",Number:0,Offset:0,Length:0,Final:false};}
+    const offset=((number-1) as int64)*plan.PartSize;var length=plan.TotalSize-offset;if(length>plan.PartSize){length=plan.PartSize;}
+    return new MultipartPart{Ok:true,Error:"",Number:number,Offset:offset,Length:length,Final:number==plan.PartCount};
+}
+fn validUploadId(id:string)->bool{const data=id.AsBytes();if(data.Len()<1||data.Len()>1024||!ValidUtf8(id)){return false;}for i in 0..data.Len(){if(data[i]<33||data[i]>126){return false;}}return true;}
+fn badMultipartState(code:string)->MultipartState{return new MultipartState{Ok:false,Error:code,Phase:"Invalid",Plan:badMultipartPlan(code),UploadId:"",Parts:List.New(),ETag:""};}
+fn copyParts(parts:List<PartReceipt>)->List<PartReceipt>{const copy:List<PartReceipt> = List.New();for i in 0..parts.Len(){const part=parts.Get(i);copy.Push(new PartReceipt{Number:part.Number,Length:part.Length,ETag:part.ETag});}return copy;}
+fn copyMultiPlan(plan:MultipartPlan)->MultipartPlan{return PlanMultipart(plan.Bucket,plan.Key,plan.TotalSize,plan.PartSize);}
+// Caller-owned sequential receipts; validate all supplied rows, never trust a forged plan/count.
+fn validActive(state:MultipartState)->bool{
+    if(!state.Ok||state.Phase!="Active"||state.ETag!=""||!validMultipartPlan(state.Plan)||!validUploadId(state.UploadId)||state.Parts.Len()>state.Plan.PartCount){return false;}
+    for i in 0..state.Parts.Len(){const part=state.Parts.Get(i);var length=state.Plan.TotalSize-(i as int64)*state.Plan.PartSize;if(length>state.Plan.PartSize){length=state.Plan.PartSize;}if(part.Number!=i+1||part.Length!=length||!StrongETag(part.ETag)){return false;}}return true;
+}
+fn stateCopy(state:MultipartState,phase:string,tag:string)->MultipartState{return new MultipartState{Ok:true,Error:"",Phase:phase,Plan:copyMultiPlan(state.Plan),UploadId:state.UploadId,Parts:copyParts(state.Parts),ETag:tag};}
+fn xmlEscape(text:string)->string{return text.Replace("&","&amp;").Replace("<","&lt;").Replace(">","&gt;").Replace("\"","&quot;").Replace("'","&apos;");}
+fn multipartFields(data:bytes,rootName:string,allowed:List<string>)->XmlFields{
+    if(data.Len()<1||data.Len()>65536||!utf8.valid(data)){return xmlFieldsFail();}
+    const cursor=new XmlCursor{Data:data.Slice(0,data.Len()),Pos:0};var root=cursor.tag();if(root=="?xml version=\"1.0\" encoding=\"UTF-8\"?"){root=cursor.tag();}
+    if(root!=rootName+" xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\""){return xmlFieldsFail();}const fields=readXmlFields(cursor,rootName,allowed);if(!fields.Ok||!cursor.ended()){return xmlFieldsFail();}return fields;
+}
+// A successful initiation receipt is bound to exact bucket and raw key.
+pub fn DecodeMultipartInitiation(status:int64,data:bytes,plan:MultipartPlan)->MultipartState{
+    if(!validMultipartPlan(plan)||status!=200){return badMultipartState("initiation_status_or_plan");}
+    const fields:List<string> = List.New();for name in ["Bucket","Key","UploadId"]{fields.Push(name);}const result=multipartFields(data,"InitiateMultipartUploadResult",fields);
+    if(!result.Ok||!result.Values.Has("Bucket")||!result.Values.Has("Key")||!result.Values.Has("UploadId")||result.Values.Get("Bucket")!=plan.Bucket||result.Values.Get("Key")!=plan.Key||!validUploadId(result.Values.Get("UploadId"))){return badMultipartState("invalid_initiation_receipt");}
+    return new MultipartState{Ok:true,Error:"",Phase:"Active",Plan:copyMultiPlan(plan),UploadId:result.Values.Get("UploadId"),Parts:List.New(),ETag:""};
+}
+pub fn RecordMultipartPart(state:MultipartState,status:int64,number:int32,receivedLength:int64,etag:string)->MultipartState{
+    if(!validActive(state)||status!=200||number!=state.Parts.Len()+1||!StrongETag(etag)){return badMultipartState("invalid_part_receipt");}
+    const window=MultipartWindow(state.Plan,number);if(!window.Ok||window.Length!=receivedLength){return badMultipartState("invalid_part_length");}
+    const result=stateCopy(state,"Active","");result.Parts.Push(new PartReceipt{Number:number,Length:receivedLength,ETag:etag});return result;
+}
+fn multipartPath(host:string,plan:MultipartPlan)->string{if(host.StartsWith(plan.Bucket+".")){return "/"+plan.Key;}return "/"+plan.Bucket+"/"+plan.Key;}
+fn badMultipartRequest(code:string)->MultipartRequest{return new MultipartRequest{Ok:false,Error:code,Request:SignFailure(code),Body:Bytes.New(0)};}
+fn multipartRequest(request:SignedRequest,body:bytes)->MultipartRequest{if(!request.Ok){return badMultipartRequest(request.Error);}const headers:Map<string,string> = Map.New();for name in request.Headers.Keys(){headers.Set(name,request.Headers.Get(name));}const owned=new SignedRequest{Ok:true,Error:"",Method:request.Method,Target:request.Target,Headers:headers};return new MultipartRequest{Ok:true,Error:"",Request:owned,Body:body.Slice(0,body.Len())};}
+pub fn PrepareMultipartInitiation(host:string,plan:MultipartPlan,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string)->MultipartRequest{
+    if(!validMultipartPlan(plan)){return badMultipartRequest("invalid_multipart_plan");}const query:List<QueryParameter> = List.New();query.Push(Query("uploads",""));const body=Bytes.New(0);return multipartRequest(Sign("POST",host,multipartPath(host,plan),query,Map.New(),body,accessKey,secretKey,sessionToken,region,timestamp),body);
+}
+// Current HTTP adapter admits only a bounded final part; normal >=5MiB parts require future streaming.
+pub fn PrepareMultipartFinalPart(host:string,state:MultipartState,body:bytes,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string)->MultipartRequest{
+    if(!validActive(state)){return badMultipartRequest("invalid_active_upload");}const number=state.Parts.Len()+1;const window=MultipartWindow(state.Plan,number);if(!window.Ok||!window.Final||window.Length!=(body.Len() as int64)||body.Len()>MaxPayload){return badMultipartRequest("streaming_part_required_or_length");}
+    const query:List<QueryParameter> = List.New();query.Push(Query("partNumber",ToString(number)));query.Push(Query("uploadId",state.UploadId));const headers:Map<string,string> = Map.New();headers.Set("content-type","application/octet-stream");return multipartRequest(Sign("PUT",host,multipartPath(host,state.Plan),query,headers,body,accessKey,secretKey,sessionToken,region,timestamp),body);
+}
+pub fn PrepareMultipartComplete(host:string,state:MultipartState,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string)->MultipartRequest{
+    if(!validActive(state)||state.Parts.Len()!=state.Plan.PartCount){return badMultipartRequest("incomplete_upload");}
+    const xml:List<string> = List.New();xml.Push("<CompleteMultipartUpload xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">");var total:int32=128;
+    for i in 0..state.Parts.Len(){const part=state.Parts.Get(i);const row="<Part><PartNumber>"+ToString(part.Number)+"</PartNumber><ETag>"+xmlEscape(part.ETag)+"</ETag></Part>";total+=row.AsBytes().Len();if(total>MaxPayload){return badMultipartRequest("completion_body_limit");}xml.Push(row);}
+    xml.Push("</CompleteMultipartUpload>");const body=xml.Join("").AsBytes();const query:List<QueryParameter> = List.New();query.Push(Query("uploadId",state.UploadId));const headers:Map<string,string> = Map.New();headers.Set("content-type","application/xml");return multipartRequest(Sign("POST",host,multipartPath(host,state.Plan),query,headers,body,accessKey,secretKey,sessionToken,region,timestamp),body);
+}
+// A 200 Error body or malformed completion body is not success. Caller may mark uncertain after dispatch.
+pub fn DecodeMultipartComplete(status:int64,data:bytes,state:MultipartState)->MultipartState{
+    if(!validActive(state)||state.Parts.Len()!=state.Plan.PartCount||status!=200){return badMultipartState("completion_status_or_state");}
+    const names:List<string> = List.New();for name in ["Bucket","Key","ETag","Location"]{names.Push(name);}const fields=multipartFields(data,"CompleteMultipartUploadResult",names);
+    if(!fields.Ok||!fields.Values.Has("Bucket")||!fields.Values.Has("Key")||!fields.Values.Has("ETag")||fields.Values.Get("Bucket")!=state.Plan.Bucket||fields.Values.Get("Key")!=state.Plan.Key||!StrongETag(fields.Values.Get("ETag"))){return badMultipartState("invalid_completion_receipt");}
+    return stateCopy(state,"Completed",fields.Values.Get("ETag"));
+}
+pub fn PrepareMultipartAbort(host:string,state:MultipartState,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string)->MultipartRequest{
+    if(!validActive(state)){return badMultipartRequest("invalid_active_upload");}const query:List<QueryParameter> = List.New();query.Push(Query("uploadId",state.UploadId));const body=Bytes.New(0);return multipartRequest(Sign("DELETE",host,multipartPath(host,state.Plan),query,Map.New(),body,accessKey,secretKey,sessionToken,region,timestamp),body);
+}
+pub fn DecodeMultipartAbort(status:int64,bodyLength:int32,state:MultipartState)->MultipartState{if(!validActive(state)||status!=204||bodyLength!=0){return badMultipartState("invalid_abort_receipt");}return stateCopy(state,"Aborted","");}
+pub fn MarkMultipartUnknown(state:MultipartState)->MultipartState{if(!validActive(state)){return badMultipartState("invalid_active_upload");}return stateCopy(state,"Unknown","");}

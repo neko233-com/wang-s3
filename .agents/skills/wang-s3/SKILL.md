@@ -46,3 +46,9 @@ and --check; unknown declarations stay structural only.
   Only synthetic loopback; HTTPS typed page gate is separate.
 - `s3_https.ListObjectsVerified`: same bounded page and independent TLS
   trust; Linux x64 actual synthetic 9/9. No arbitrary external plaintext.
+- Multipart pure plan/receipt helpers: `PlanMultipart`, `MultipartWindow`,
+  `DecodeMultipartInitiation`, `RecordMultipartPart`, `PrepareMultipart...`,
+  decode completion/abort and `MarkMultipartUnknown`. No actual network yet.
+  Never fabricate part receipts or auto-replay ambiguous mutation. Long
+  logical offsets only; `PrepareMultipartFinalPart` cap896KiB.
+  `wang test tests/Multipart.test.wang --strict -j 1` plus `--native`.

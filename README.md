@@ -136,3 +136,20 @@ independent HMAC HTTP page/continuation/error/scope/media/redirect/truncate
 Optional `s3_https.ListObjectsVerified` has separate actual Linux x64 native
 TLS1.3 page gate9/9; see [HTTPS receipt](https/README.md). Root list proof
 remains unchanged.
+
+### Pure explicit multipart planning
+
+`PlanMultipart`/`MultipartWindow` check exact logical lengths (maximum
+53,687,091,200,000 bytes = 10,000×5GiB, ~48.8TiB), non-final ≥5MiB,
+not more than 10,000 parts. `DecodeMultipartInitiation`, `RecordMultipartPart`,
+`PrepareMultipart{Initiation,FinalPart,Complete,Abort}` and decode/unknown
+helpers are pure state/descriptor operations, not actual remote receipts.
+Consecutive ordered parts, exact length/quoted ETag, caller-owned upload ID;
+copy validates caller-provided state, no automatic retries. HTTP200 Error
+or malformed completion is not success; Location ignored. Abort receipt
+204 does not prove concurrent remote parts were removed. Unknown blocks
+more operations until caller reconciliation. Current HTTP payload cap permits
+only ≤896KiB final part; ordinary multi-part large streaming and actual
+mutation transport are not implemented in this stage. Pure VM/native3/3,
+48.8TiB logical-only geometry and four-byte payload; strict8/330/59.
+Official limits: https://docs.aws.amazon.com/AmazonS3/latest/userguide/qfacts.html

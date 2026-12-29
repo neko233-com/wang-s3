@@ -46,3 +46,14 @@ TLS、Windows/Linux原生执行、multipart、ListObjectsV2、吞吐量。
 
 可选 `s3_https.ListObjectsVerified` 实际 Linux x64 TLS1.3 分页验收9/9，
 参见[HTTPS验收](https/README-CN.md)，根包范围不变。
+
+### 纯显式多段上传规划
+
+精确逻辑长度上限53,687,091,200,000字节（10,000×5GiB，约48.8TiB），
+非末段至少5MiB、最多10,000段。规划及回执、签名描述、完成和终止
+函数均纯操作，并非实际远端回执。严格连续编号、精确长度及ETag、
+调用方持有upload ID；复制重新验证状态，不自动重放。HTTP200 Error
+或异常完成不算成功，不跟随Location；204不证明远端并行分段全部清除。
+Unknown阻止继续直至调用方对账。当前HTTP正文仅允许≤896KiB末段，
+普通多段大流式传输及实际变更尚未实现。纯VM/Native各3/3，48.8TiB
+仅逻辑规划及四字节正文，严格8/330/59。

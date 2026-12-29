@@ -9,7 +9,9 @@
 - [x] Typed ListObjectsV2 constrained XML, bounded explicit pagination and status/error envelope refusal; five predefined entities only, actual synthetic signed loopback.
 - [x] Typed ListObjectsV2 native HTTPS reuse and actual TLS page gate.
 - [ ] Extended ListObjectsV2 XML compatibility (Owner/checksum/other optional fields, directory buckets).
-- [ ] Multipart initiation, signed part upload, complete/abort with exact ETag and 200-with-error parsing; no hidden retry/orchestration or huge file tests.
+- [x] Pure multipart exact logical plan, sequential receipt, bounded final part and signed initiation/complete/abort descriptors, 200-with-error refusal and unknown phase.
+- [ ] Actual typed small final-part-only local/verified HTTPS lifecycle, no implicit retries.
+- [ ] Normal multipart >=5MiB non-final part native bounded streaming transport, held reader/stream signing, no large disk test.
 - [ ] Streaming file integration and resumable checkpoints, bounded byte memory, explicit verified transport and object identity; lifecycle cleanup under caller policy.
 - [ ] Actual compatible S3 service integration using disposable isolated credentials/storage if available; no real user bucket or cloud spend.
 - [ ] Final native Windows x64/Linux x64 acceptance, no claim before evidence.

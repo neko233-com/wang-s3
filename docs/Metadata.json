@@ -137,11 +137,11 @@
       "id": "wang-s3::class:ListedObject",
       "en": {
         "summary": "One object metadata receipt.",
-        "details": "Exact signed 64-bit size up to 5TiB, opaque quoted ETag, timestamp and storage labels."
+        "details": "Exact signed 64-bit size up to 53,687,091,200,000 bytes, opaque quoted ETag, timestamp and storage labels."
       },
       "zh-CN": {
         "summary": "单个对象元数据。",
-        "details": "精确64位大小不超过5TiB，带引号不透明ETag、时间及存储类型。"
+        "details": "精确64位大小不超过53,687,091,200,000字节，带引号不透明ETag、时间及存储类型。"
       }
     },
     {
@@ -197,6 +197,182 @@
       "zh-CN": {
         "summary": "显式签名本机合成列表页。",
         "details": "仅127.0.0.1:port，单次请求，无跳转重放，不使用真实凭据。"
+      }
+    },
+    {
+      "id": "wang-s3::class:MultipartPlan",
+      "en": {
+        "summary": "Pure checked logical upload geometry.",
+        "details": "1 byte through 10,000×5GiB; non-final≥5MiB, max10,000 parts. No data allocation."
+      },
+      "zh-CN": {
+        "summary": "纯逻辑上传规划。",
+        "details": "1字节至10,000×5GiB，非末段至少5MiB，最多10,000段；不分配对象数据。"
+      }
+    },
+    {
+      "id": "wang-s3::class:MultipartPart",
+      "en": {
+        "summary": "Exact part number, offset and length.",
+        "details": "Signed 64-bit logical coordinates, final flag."
+      },
+      "zh-CN": {
+        "summary": "精确分段编号、偏移与长度。",
+        "details": "有符号64位逻辑坐标及末段标识。"
+      }
+    },
+    {
+      "id": "wang-s3::class:PartReceipt",
+      "en": {
+        "summary": "Caller-owned exact part receipt.",
+        "details": "Sequential number, expected size and strong opaque ETag; never invent a trusted receipt."
+      },
+      "zh-CN": {
+        "summary": "调用方持有的精确分段回执。",
+        "details": "顺序编号、预期大小和强不透明ETag，不伪造可信回执。"
+      }
+    },
+    {
+      "id": "wang-s3::class:MultipartState",
+      "en": {
+        "summary": "Explicit upload state receipt.",
+        "details": "Active/Completed/Aborted/Unknown; immutable by convention, helpers revalidate and copy; no automatic replay."
+      },
+      "zh-CN": {
+        "summary": "显式上传状态回执。",
+        "details": "Active/Completed/Aborted/Unknown；约定不可变，辅助函数重新验证并复制，无重放。"
+      }
+    },
+    {
+      "id": "wang-s3::class:MultipartRequest",
+      "en": {
+        "summary": "Sensitive signed descriptor and exact body.",
+        "details": "Pure preparation only; do not log signed headers/token or send without independent transport trust."
+      },
+      "zh-CN": {
+        "summary": "敏感签名描述及精确正文。",
+        "details": "仅纯准备，不记录签名头/令牌，不在未独立信任传输时发送。"
+      }
+    },
+    {
+      "id": "wang-s3::function:PlanMultipart",
+      "en": {
+        "summary": "Check logical multipart dimensions.",
+        "details": "No file I/O; 5MiB–5GiB part size, max10,000, current 53.687TB byte cap."
+      },
+      "zh-CN": {
+        "summary": "校验逻辑多段规划。",
+        "details": "无文件IO；5MiB–5GiB段大小，最多10,000段，字节上限53.687TB。"
+      }
+    },
+    {
+      "id": "wang-s3::function:MultipartWindow",
+      "en": {
+        "summary": "Calculate one exact checked range.",
+        "details": "No allocation proportional to object size."
+      },
+      "zh-CN": {
+        "summary": "计算精确分段范围。",
+        "details": "不按对象大小分配数据。"
+      }
+    },
+    {
+      "id": "wang-s3::function:DecodeMultipartInitiation",
+      "en": {
+        "summary": "Validate exact initiation XML receipt.",
+        "details": "HTTP200 exact bucket/key/upload ID, no generic XML expansion or network."
+      },
+      "zh-CN": {
+        "summary": "校验精确启动XML回执。",
+        "details": "HTTP200精确桶/键/上传ID，不通用扩展XML或网络。"
+      }
+    },
+    {
+      "id": "wang-s3::function:RecordMultipartPart",
+      "en": {
+        "summary": "Copy active state with next exact receipt.",
+        "details": "Strict consecutive part, expected logical length and quoted ETag; original untouched."
+      },
+      "zh-CN": {
+        "summary": "复制活跃状态并添加精确下一段回执。",
+        "details": "严格连续编号、预期逻辑长度及带引号ETag，原状态不变。"
+      }
+    },
+    {
+      "id": "wang-s3::function:PrepareMultipartInitiation",
+      "en": {
+        "summary": "Sign one pure initiation descriptor.",
+        "details": "POST uploads=, no actual dispatch."
+      },
+      "zh-CN": {
+        "summary": "签名一个纯启动描述。",
+        "details": "POST uploads=，不实际发送。"
+      }
+    },
+    {
+      "id": "wang-s3::function:PrepareMultipartFinalPart",
+      "en": {
+        "summary": "Sign only a bounded final payload.",
+        "details": "≤896KiB and exact expected final length; ordinary large part transport not implemented."
+      },
+      "zh-CN": {
+        "summary": "仅签名有界末段数据。",
+        "details": "不超过896KiB且精确末段长度，普通大分段传输尚未实现。"
+      }
+    },
+    {
+      "id": "wang-s3::function:PrepareMultipartComplete",
+      "en": {
+        "summary": "Sign ordered complete XML descriptor.",
+        "details": "Exact receipts, escaped ETags, body cap; no dispatch."
+      },
+      "zh-CN": {
+        "summary": "签名有序完成XML描述。",
+        "details": "精确回执、转义ETag、正文上限，不发送。"
+      }
+    },
+    {
+      "id": "wang-s3::function:DecodeMultipartComplete",
+      "en": {
+        "summary": "Validate exact completion body.",
+        "details": "No HTTP200 Error success or mismatched bucket/key; Location not followed."
+      },
+      "zh-CN": {
+        "summary": "校验精确完成正文。",
+        "details": "HTTP200 Error或桶/键不匹配不能成功，不跟随Location。"
+      }
+    },
+    {
+      "id": "wang-s3::function:PrepareMultipartAbort",
+      "en": {
+        "summary": "Sign explicit active upload abort.",
+        "details": "DELETE with exact opaque upload ID, no dispatch or cleanup claim."
+      },
+      "zh-CN": {
+        "summary": "显式签名活跃上传终止请求。",
+        "details": "DELETE精确不透明上传ID，不发送或声称已清理。"
+      }
+    },
+    {
+      "id": "wang-s3::function:DecodeMultipartAbort",
+      "en": {
+        "summary": "Accept exact empty HTTP204 receipt.",
+        "details": "Not proof all remotely concurrent parts cleared; caller owns reconcile."
+      },
+      "zh-CN": {
+        "summary": "接受精确空HTTP204回执。",
+        "details": "不证明远端并行段全部清除，调用方负责对账。"
+      }
+    },
+    {
+      "id": "wang-s3::function:MarkMultipartUnknown",
+      "en": {
+        "summary": "Block further operations after uncertain dispatch.",
+        "details": "Do not replay automatically; explicit external reconciliation required."
+      },
+      "zh-CN": {
+        "summary": "不确定发送后阻止后续操作。",
+        "details": "不自动重放；须显式外部对账。"
       }
     }
   ]
