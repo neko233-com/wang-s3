@@ -1,0 +1,166 @@
+import http;
+import utf8;
+
+pub class QueryParameter { Name:string; Value:string; }
+pub class SignedRequest { Ok:bool; Error:string; Method:string; Target:string; Headers:Map<string,string>; }
+pub class ObjectResult { Ok:bool; UnknownOutcome:bool; Status:int64; Error:string; Data:bytes; ETag:string; }
+pub class RangeResult { Ok:bool; UnknownOutcome:bool; Status:int64; Error:string; Data:bytes; ETag:string; Total:int64; End:int64; }
+const MaxPayload:int32=917504;
+const MaxWindow:int32=1048576;
+const MaxHeaders:int32=16384;
+
+pub fn Query(name:string,value:string)->QueryParameter { return new QueryParameter { Name:name, Value:value }; }
+fn ValidUtf8(value:string)->bool { return utf8.valid(value.AsBytes()); }
+fn ByteHex(value:int32)->string { const digits="0123456789ABCDEF";return digits.Substr(value/16,1)+digits.Substr(value%16,1); }
+fn IsUnreserved(value:int32)->bool { return (value>=65&&value<=90)||(value>=97&&value<=122)||(value>=48&&value<=57)||value==45||value==46||value==95||value==126; }
+fn Encode(value:string,slash:bool)->string {
+    const data=value.AsBytes();var result="";
+    for i in 0..data.Len() {
+        const b=data[i] as int32;
+        if(IsUnreserved(b)||(slash&&b==47)){result+=valueByte(b);}else{result+="%"+ByteHex(b);}
+    }
+    return result;
+}
+fn valueByte(b:int32)->string { const a=Bytes.New(1);a[0]=b;return a.AsString(); }
+fn ValidHost(host:string)->bool {
+    if(host.Len()<1||host.Len()>253||host!=host.ToLower()){return false;}
+    const data=host.AsBytes();var colon:int32=-1;var port:int64=0;
+    for i in 0..data.Len(){
+        const b=data[i] as int32;
+        if(b==58){if(colon>=0||i==0||i==data.Len()-1){return false;}colon=i;continue;}
+        if(colon>=0){if(b<48||b>57){return false;}if(i==colon+1&&b==48){return false;}port=port*10+(b-48) as int64;if(port>65535){return false;}}
+        else if(!((b>=97&&b<=122)||(b>=48&&b<=57)||b==45||b==46)){return false;}
+    }
+    return colon<0||port>0;
+}
+fn ValidDate(value:string)->bool {
+    const data=value.AsBytes();if(data.Len()!=16||data[8]!=84||data[15]!=90){return false;}
+    for i in 0..data.Len(){if(i!=8&&i!=15&&(data[i]<48||data[i]>57)){return false;}}
+    // UTC timestamp format and basic calendar bounds; caller supplies actual fresh UTC time.
+    const month=(data[4] as int32-48)*10+(data[5] as int32-48);
+    const day=(data[6] as int32-48)*10+(data[7] as int32-48);
+    const hour=(data[9] as int32-48)*10+(data[10] as int32-48);
+    const minute=(data[11] as int32-48)*10+(data[12] as int32-48);
+    const second=(data[13] as int32-48)*10+(data[14] as int32-48);
+    return month>=1&&month<=12&&day>=1&&day<=31&&hour<24&&minute<60&&second<60;
+}
+fn SafeIdentifier(value:string,limit:int32,region:bool)->bool{
+    const data=value.AsBytes();if(data.Len()<1||data.Len()>limit){return false;}
+    for i in 0..data.Len(){const b=data[i] as int32;if(!((b>=48&&b<=57)||(b>=97&&b<=122)||(region&&b==45)||(!region&&b>=65&&b<=90))){return false;}}
+    return true;
+}
+fn PrintableSecret(value:string,max:int32,empty:bool)->bool{
+    const data=value.AsBytes();if((!empty&&data.Len()==0)||data.Len()>max){return false;}
+    for i in 0..data.Len(){if(data[i]<33||data[i]>126){return false;}}
+    return true;
+}
+fn HeaderName(name:string)->bool{
+    if(name=="range"||name=="content-type"||name=="if-match"||name=="if-none-match"||name=="date"){return true;}
+    if(!name.StartsWith("x-amz-")||name=="x-amz-date"||name=="x-amz-content-sha256"||name=="x-amz-security-token"||name.Len()>128){return false;}
+    const b=name.AsBytes();for i in 0..b.Len(){if(!((b[i]>=97&&b[i]<=122)||(b[i]>=48&&b[i]<=57)||b[i]==45)){return false;}}return true;
+}
+fn ValidHeaderValue(value:string)->bool{
+    const b=value.AsBytes();if(b.Len()>8192){return false;}
+    for i in 0..b.Len(){if((b[i]<32&&b[i]!=9)||b[i]>126){return false;}}return true;
+}
+fn NormalizeHeader(value:string)->string{
+    const data=value.AsBytes();var result="";var space=false;
+    for i in 0..data.Len(){const b=data[i] as int32;if(b==32||b==9){if(result!=""){space=true;}}else{if(space){result+=" ";space=false;}result+=valueByte(b);}}
+    return result;
+}
+class EncodedPair { Name:string; Value:string; }
+fn QueryString(query:List<QueryParameter>)->string {
+    const pairs:List<EncodedPair> = List.New();var total:int32=0;
+    for i in 0..query.Len(){
+        const q=query.Get(i);if(q.Name==""||!ValidUtf8(q.Name)||!ValidUtf8(q.Value)||q.Name.AsBytes().Len()>1024||q.Value.AsBytes().Len()>2048){return "";}
+        const name=Encode(q.Name,false);const value=Encode(q.Value,false);
+        total+=name.Len()+value.Len()+2;if(total>2048){return "";}
+        const pair=new EncodedPair{Name:name,Value:value};
+        var inserted=false;for j in 0..pairs.Len(){const current=pairs.Get(j);if(name<current.Name||(name==current.Name&&value<current.Value)){pairs.Insert(j,pair);inserted=true;break;}}
+        if(!inserted){pairs.Push(pair);}
+    }
+    var result="";for i in 0..pairs.Len(){if(i>0){result+="&";}const p=pairs.Get(i);result+=p.Name+"="+p.Value;}return result;
+}
+fn SignFailure(reason:string)->SignedRequest{return new SignedRequest{Ok:false,Error:reason,Method:"",Target:"",Headers:Map.New()};}
+fn Hmac(key:string,text:string)->string{return Crypto.HmacSha256Hex(key,Crypto.HexEncode(text));}
+// Raw UTF-8 slash-leading path; encode exactly once without normalizing S3 key segments.
+pub fn Sign(method:string,host:string,path:string,query:List<QueryParameter>,headers:Map<string,string>,body:bytes,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string)->SignedRequest {
+    if(!(method=="GET"||method=="HEAD"||method=="PUT"||method=="POST"||method=="DELETE")||!ValidHost(host)||!path.StartsWith("/")||path.AsBytes().Len()>2048||!ValidUtf8(path)||query.Len()>32||headers.Keys().Len()>32||body.Len()>MaxPayload){return SignFailure("invalid_request");}
+    if((method=="GET"||method=="HEAD"||method=="DELETE")&&body.Len()!=0){return SignFailure("invalid_body");}
+    if(!SafeIdentifier(accessKey,128,false)||!PrintableSecret(secretKey,512,false)||!PrintableSecret(sessionToken,4096,true)||!SafeIdentifier(region,64,true)||!ValidDate(timestamp)){return SignFailure("invalid_credentials_or_scope");}
+    const encoded=Encode(path,true);const qs=QueryString(query);
+    if((query.Len()!=0&&qs=="")||encoded.Len()+qs.Len()+host.Len()+9>4096){return SignFailure("target_limit");}
+    const signed:Map<string,string> = Map.New();const names:List<string> = List.New();var size:int32=0;
+    for name in headers.Keys(){
+        const lower=name.ToLower();const value=headers.Get(name);
+        if(!HeaderName(lower)||!ValidHeaderValue(value)||signed.Has(lower)){return SignFailure("invalid_headers");}
+        const normalized=NormalizeHeader(value);size+=lower.Len()+normalized.Len()+2;
+        if(size>MaxHeaders){return SignFailure("header_limit");}
+        signed.Set(lower,normalized);
+    }
+    const payloadHash=Crypto.Sha256Hex(Crypto.HexEncode(body));
+    signed.Set("host",host);signed.Set("x-amz-content-sha256",payloadHash);signed.Set("x-amz-date",timestamp);
+    if(sessionToken!=""){signed.Set("x-amz-security-token",sessionToken);}
+    for name in signed.Keys(){var placed=false;for i in 0..names.Len(){if(name<names.Get(i)){names.Insert(i,name);placed=true;break;}}if(!placed){names.Push(name);}}
+    var canonicalHeaders="";
+    for i in 0..names.Len(){const name=names.Get(i);canonicalHeaders+=name+":"+signed.Get(name)+"\n";}
+    if(canonicalHeaders.Len()>MaxHeaders){return SignFailure("header_limit");}
+    const signedNames=names.Join(";");
+    const canonical=method+"\n"+encoded+"\n"+qs+"\n"+canonicalHeaders+"\n"+signedNames+"\n"+payloadHash;
+    const date=timestamp.Substr(0,8);const scope=date+"/"+region+"/s3/aws4_request";
+    const toSign="AWS4-HMAC-SHA256\n"+timestamp+"\n"+scope+"\n"+Crypto.Sha256(canonical);
+    const kDate=Hmac(Crypto.HexEncode("AWS4"+secretKey),date);
+    const kRegion=Hmac(kDate,region);const kService=Hmac(kRegion,"s3");const kSign=Hmac(kService,"aws4_request");
+    const signature=Hmac(kSign,toSign);
+    signed.Set("authorization","AWS4-HMAC-SHA256 Credential="+accessKey+"/"+scope+",SignedHeaders="+signedNames+",Signature="+signature);
+    var target=encoded;if(qs!=""){target+="?"+qs;}
+    return new SignedRequest { Ok:true,Error:"",Method:method,Target:target,Headers:signed };
+}
+fn Failed(code:string,uncertain:bool,status:int64)->ObjectResult {return new ObjectResult{Ok:false,UnknownOutcome:uncertain,Status:status,Error:code,Data:Bytes.New(0),ETag:""};}
+fn Loopback(endpoint:string)->bool{return endpoint.StartsWith("127.0.0.1:")&&ValidHost(endpoint);}
+fn ParseDecimal(value:string)->int64{
+    const data=value.AsBytes();if(data.Len()<1||data.Len()>19||(data.Len()>1&&data[0]==48)){return -1;}
+    var n:int64=0;for i in 0..data.Len(){const b=data[i];if(b<48||b>57){return -1;}const digit=(b as int64)-48;if(n>(9223372036854775807-digit)/10){return -1;}n=n*10+digit;}return n;
+}
+// Explicit diagnostic local transport. Never send production credentials in plaintext.
+pub fn FetchLocal(method:string,endpoint:string,path:string,query:List<QueryParameter>,headers:Map<string,string>,body:bytes,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32,maxResponseBytes:int32)->ObjectResult {
+    if(method=="POST"||!Loopback(endpoint)||timeoutMs<1||timeoutMs>60000||maxResponseBytes<1||maxResponseBytes>4194304){return Failed("invalid_local_policy",false,0);}
+    // URI transport must not normalize dot segments; reject ambiguous segments at its admission boundary.
+    for segment in path.Split("/"){if(segment=="."||segment==".."){return Failed("ambiguous_path",false,0);}}
+    const request=Sign(method,endpoint,path,query,headers,body,accessKey,secretKey,sessionToken,region,timestamp);
+    if(!request.Ok){return Failed(request.Error,false,0);}
+    const reply=http.FetchBytesBounded(method,"http://"+endpoint+request.Target,request.Headers,body,endpoint,timeoutMs,maxResponseBytes);
+    if(!reply.TransportOk){return Failed("transport_failed",reply.UnknownOutcome,reply.Response.Status);}
+    const status=reply.Response.Status;
+    if(!reply.Response.Ok){return Failed("http_status",false,status);}
+    var tag="";if(reply.Response.Headers.Has("etag")){tag=reply.Response.Headers.Get("etag");}
+    return new ObjectResult{Ok:true,UnknownOutcome:false,Status:status,Error:"",Data:reply.Response.Body,ETag:tag};
+}
+fn StrongETag(tag:string)->bool {
+    const data=tag.AsBytes();
+    if(data.Len()<3||data.Len()>1024||data[0]!=34||data[data.Len()-1]!=34){return false;}
+    for i in 1..data.Len()-1{if(data[i]<33||data[i]>126||data[i]==34){return false;}}
+    return true;
+}
+fn RangeFailure(code:string,uncertain:bool,status:int64)->RangeResult{return new RangeResult{Ok:false,UnknownOutcome:uncertain,Status:status,Error:code,Data:Bytes.New(0),ETag:"",Total:-1,End:-1};}
+// Windowed large-object reads require explicit version identity after the first request.
+pub fn ReadRangeLocal(endpoint:string,path:string,start:int64,count:int32,expectedETag:string,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->RangeResult{
+    if(!Loopback(endpoint)||start<0||count<1||count>MaxWindow||start>9223372036854775807-(count as int64)||timeoutMs<1||timeoutMs>60000||(expectedETag!=""&&!StrongETag(expectedETag))||(start>0&&expectedETag=="")){return RangeFailure("invalid_range",false,0);}
+    for segment in path.Split("/"){if(segment=="."||segment==".."){return RangeFailure("ambiguous_path",false,0);}}
+    const headers:Map<string,string> = Map.New();
+    const last=start+(count as int64)-1;headers.Set("range","bytes="+ToString(start)+"-"+ToString(last));
+    if(expectedETag!=""){headers.Set("if-match",expectedETag);}
+    const query:List<QueryParameter> = List.New();const body=Bytes.New(0);
+    const request=Sign("GET",endpoint,path,query,headers,body,accessKey,secretKey,sessionToken,region,timestamp);
+    if(!request.Ok){return RangeFailure(request.Error,false,0);}
+    const reply=http.FetchBytesBounded("GET","http://"+endpoint+request.Target,request.Headers,body,endpoint,timeoutMs,count+65536);
+    if(!reply.TransportOk){return RangeFailure("transport_failed",reply.UnknownOutcome,reply.Response.Status);}
+    if(reply.Response.Status!=206||!reply.Response.Headers.Has("content-range")||!reply.Response.Headers.Has("etag")){return RangeFailure("range_status_or_metadata",false,reply.Response.Status);}
+    const hdr=reply.Response.Headers.Get("content-range");const tag=reply.Response.Headers.Get("etag");
+    if(!hdr.StartsWith("bytes ")||!StrongETag(tag)||(expectedETag!=""&&tag!=expectedETag)){return RangeFailure("range_identity",false,206);}
+    const split=hdr.Substr(6,hdr.Len()-6).Split("/");if(split.Len()!=2){return RangeFailure("range_metadata",false,206);}
+    const bounds=split.Get(0).Split("-");if(bounds.Len()!=2){return RangeFailure("range_metadata",false,206);}
+    const first=ParseDecimal(bounds.Get(0));const end=ParseDecimal(bounds.Get(1));const total=ParseDecimal(split.Get(1));
+    if(first!=start||end<first||total<=end||end>last||(end!=last&&end!=total-1)||end-first+1!=reply.Response.Body.Len()||reply.Response.Body.Len()>count){return RangeFailure("range_mismatch",false,206);}
+    return new RangeResult{Ok:true,UnknownOutcome:false,Status:206,Error:"",Data:reply.Response.Body,ETag:tag,Total:total,End:end};
+}

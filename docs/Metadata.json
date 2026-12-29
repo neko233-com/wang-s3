@@ -1,0 +1,93 @@
+{
+  "format": "wang-api-metadata/1",
+  "entries": [
+    {
+      "id": "wang-s3::class:QueryParameter",
+      "en": {
+        "summary": "Raw query parameter.",
+        "details": "Unencoded name/value; signer encodes once and sorts separately."
+      },
+      "zh-CN": {
+        "summary": "原始查询参数。",
+        "details": "原始键值；签名器编码一次并分别排序。"
+      }
+    },
+    {
+      "id": "wang-s3::class:SignedRequest",
+      "en": {
+        "summary": "Sensitive signed request descriptor.",
+        "details": "Check Ok; target and headers carry signature/token, do not log or send without trusted transport."
+      },
+      "zh-CN": {
+        "summary": "敏感已签名请求描述。",
+        "details": "检查Ok；目标及头携带签名令牌，不记录或经不可信传输发送。"
+      }
+    },
+    {
+      "id": "wang-s3::class:ObjectResult",
+      "en": {
+        "summary": "Bounded loopback object result.",
+        "details": "Check status and uncertainty; failed result returns empty body, no auto replay."
+      },
+      "zh-CN": {
+        "summary": "有界回环对象结果。",
+        "details": "检查状态及不确定性；失败返回空正文，不自动重放。"
+      }
+    },
+    {
+      "id": "wang-s3::class:RangeResult",
+      "en": {
+        "summary": "Verified bounded range window receipt.",
+        "details": "Total/end exact int64; raw Data and representation ETag, not checksum."
+      },
+      "zh-CN": {
+        "summary": "经校验的有界范围窗口回执。",
+        "details": "总长度和末尾为精确int64；原始数据及表示ETag，非校验和。"
+      }
+    },
+    {
+      "id": "wang-s3::function:Query",
+      "en": {
+        "summary": "Construct raw query name and value.",
+        "details": "Percent encoding occurs inside Sign; duplicate names supported."
+      },
+      "zh-CN": {
+        "summary": "构造原始查询键值。",
+        "details": "Sign内部百分号编码，支持重复键。"
+      }
+    },
+    {
+      "id": "wang-s3::function:Sign",
+      "en": {
+        "summary": "Sign S3 request without network.",
+        "details": "Full-payload SHA256 SigV4, explicit host/time/scope, encoded target, optional token; no trust or credential discovery."
+      },
+      "zh-CN": {
+        "summary": "无网络S3请求签名。",
+        "details": "完整载荷SHA256 SigV4、显式主机时间范围、编码目标、可选令牌；无信任或凭据发现。"
+      }
+    },
+    {
+      "id": "wang-s3::function:FetchLocal",
+      "en": {
+        "summary": "Perform bounded diagnostic loopback HTTP request.",
+        "details": "Only 127.0.0.1:port, GET/HEAD/PUT/DELETE; synthetic keys only, no redirect or retry; not remote S3."
+      },
+      "zh-CN": {
+        "summary": "执行有界诊断回环HTTP请求。",
+        "details": "仅127.0.0.1:port，GET/HEAD/PUT/DELETE；仅合成密钥，无跳转重试，非远程S3。"
+      }
+    },
+    {
+      "id": "wang-s3::function:ReadRangeLocal",
+      "en": {
+        "summary": "Read an exact bounded range window.",
+        "details": "1..1MiB; 64-bit logical offset, exact 206/range/strong ETag/body length; signed If-Match for continuation."
+      },
+      "zh-CN": {
+        "summary": "读取精确有界范围窗口。",
+        "details": "1字节至1MiB，64位逻辑偏移，精确206范围强ETag正文长度，后续签名If-Match。"
+      }
+    }
+  ]
+}

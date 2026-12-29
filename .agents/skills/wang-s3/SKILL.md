@@ -1,0 +1,35 @@
+---
+name: wang-s3
+description: Bounded S3 SigV4 signing and diagnostic loopback-only object and range requests in Wang. Use when implementing or reviewing exact signed S3 wire requests; not a production remote client.
+---
+
+## Start
+
+Read wang.toml, wang.lock, README.md and src/Lib.wang. Exact root dependency
+wang-http 10438542735efc1cada32c6839fe6da36e35032d; no silent repin.
+Canonical const/var, PascalCase, @Test and explicit import.
+
+## Choose an operation
+
+- Sign and Query: supply raw slash-leading UTF8 path, separate raw query
+  pairs, trusted host, explicit UTC timestamp/region and credentials. Signed
+  headers contain secrets or credential-derived data; never log them. Caller
+  owns trust and freshness. No network or implicit credential lookup.
+- FetchLocal: only explicit 127.0.0.1:port, plaintext synthetic fixtures,
+  GET/HEAD/PUT/DELETE. No real keys, remote host, redirects or replay.
+- ReadRangeLocal: exact 206, one strong quoted ETag, exact Content-Range and
+  payload size, 1..1MiB window, signed If-Match after first zero-offset read.
+  Caller owns durable output, identity and checksum; ETag not a checksum.
+  No whole-file allocation or operation on user storage.
+- Inspect result Ok/Error/UnknownOutcome. Unknown attempted dispatch requires
+  reconciliation, never infer failure means safe replay.
+
+## Verification
+
+wang check .; wang test tests/Signature.test.wang --strict -j 1 and
+--strict --native -j 1; WANG_GATE_COMPILER=wang python3 -B
+integration/RunLocalPeer.py. Own bounded temporary paths and synthetic local
+credentials only. 1TiB logical fixture reads four real bytes. Compiler and
+exact previous receipts in README. No live cloud/remote/TLS/platform claim.
+Use Wang external API tool, metadata docs/Metadata.json, profile wang-s3-api
+and --check; unknown declarations stay structural only.

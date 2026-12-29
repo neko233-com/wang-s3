@@ -1,0 +1,107 @@
+# wang-s3
+
+English | [简体中文](README-CN.md) | [API (EN)](docs/api/en/index.html) | [API (中文)](docs/api/zh-CN/index.html)
+
+Bounded S3-compatible request signing and explicit loopback object tooling in
+Wang. This initial stage is an AWS Signature Version 4 implementation and
+independent synthetic HTTP wire proof, **not a production AWS S3 client**.
+No AWS account, real credentials, cloud storage or external service is used.
+
+## API
+
+`Sign(method,host,path,query,headers,body,accessKey,secretKey,sessionToken,region,timestamp)`
+produces the exact encoded target and signed headers. The caller supplies a
+lowercase trusted HTTP host (including its explicit port if used), a raw
+slash-leading UTF-8 path (encoded once, never normalized), separate raw
+query parameters via `Query(name,value)`, fresh UTC SigV4 timestamp and
+explicit credential scope. The signer supports GET, HEAD, PUT, POST, DELETE,
+SHA256 full signed payload and optional session token; no presigning, SigV4a,
+unsigned payload, automatic credential lookup, automatic clock or key renewal.
+The time string validates shape and basic bounds, not UTC freshness or full
+calendar correctness. Credentials and Authorization headers are sensitive;
+never print signed headers or secret keys. This pure signer does not perform
+network I/O or establish endpoint trust.
+
+`FetchLocal(...)` deliberately only dials canonical IPv4 loopback
+`127.0.0.1:port`, over **plaintext diagnostic HTTP**. Use only disposable
+synthetic/mock credentials; never AWS or production keys. GET/HEAD/PUT/DELETE
+only, no redirects or retry, exact host and body signing. POST is deliberately
+refused by transport pending multipart completion/error semantics. It returns
+status, ETag, raw bytes and explicit unknown outcome on attempted transport
+failure; inspect Ok and never automatically replay a write. Non-2xx returns
+no body, so this is not a full S3 XML API/error parser. Dot path segments
+are refused by transport to prevent URI normalization ambiguity.
+
+`ReadRangeLocal(...,start,count,expectedETag,...)` reads one bounded
+representation window, not the whole object. Count 1..1MiB; offsets and total
+sizes signed 64-bit, range end checked before arithmetic. Require exact
+206, single strong quoted ETag, exact Content-Range start/end/total, actual
+body length and requested count; only a short final window may end early.
+After an initial window (`start=0`), preserve the returned ETag and supply it
+via signed If-Match for every subsequent window. ETag is representation
+identity, **not a checksum**. Caller owns persistence, resume/checkpoint and
+whole-object validation, no writes or background download by this library.
+A 1TiB logical offset was tested with only four real payload bytes.
+
+Limits: path ≤2048 UTF-8 bytes, ≤32 query pairs and ≤32 extra headers, encoded
+query ≤2048 characters, target URL ≤4096, signed header text ≤16KiB,
+single signed request payload ≤896KiB, bounded response wire ≤4MiB,
+1..60000ms timeout. Header names are case-insensitive, whitespace normalized,
+reserved signing fields cannot be injected and duplicates reject. Query pairs
+are separately encoded and sorted by name then value, including repeated
+names. Public signing output is sensitive by design; do not serialize/log it.
+
+Reference: [AWS S3 SigV4 single-chunk header authentication](https://docs.aws.amazon.com/AmazonS3/latest/developerguide/sig-v4-header-based-auth.html).
+
+## Install and verify
+
+Named public package dependency (review an exact commit and lock):
+
+```toml
+s3 = { git = "https://github.com/neko233-com/wang-s3", branch = "main" }
+http = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
+```
+
+Root HTTP pin `10438542735efc1cada32c6839fe6da36e35032d` is required by
+the declaring lock. On a fresh checkout, explicit install the exact HTTP
+dependency in the lock-owning project if the shared cache lacks it:
+`wang get . --install http --commit 10438542735efc1cada32c6839fe6da36e35032d --reachable`.
+Install a reviewed S3 root and declaring HTTP pin together in a fresh consumer.
+Do not silently upgrade either or use an arbitrary cache directory.
+
+```sh
+wang check .
+wang test tests/Signature.test.wang --strict -j 1
+wang test tests/Signature.test.wang --strict --native -j 1
+WANG_GATE_COMPILER=wang python3 -B integration/RunLocalPeer.py
+```
+
+First stage verified with exact Wang1.0.10 macOS arm64 compiler SHA256
+`b0f1664c7dc80e63d75d9bc056843f7ec85a7c25c75868f59c0381fcb2a8baed`.
+Strict package ownership, four pure cases each VM/native (two official
+AWS signatures, encoded raw path/query/session token, malformed input),
+independent Python stdlib peer seven real scenarios each VM/native (binary
+PUT, 1TiB logical range, wrong range, wrong ETag, 302/no redirect,
+truncation, duplicate ETag rejection). Peer verifies exact signed wire with
+independent HMAC-SHA256, fresh local port, no retry. Reviewed HTTP source
+archive used for fixture. Fresh isolated explicit cold install of exact
+public HTTP dependency also passed strict package and four VM tests with
+byte-identical v3 lock SHA256
+`5a1f8cf19588232620af39f7c1fbd9fd2db5fe508ff7a5c5579046fb73564bd2`.
+Ordinary cold get without installed cache was refused, as intended.
+All owned test/cache/build scratch removed. No live S3, native TLS, Windows/
+Linux native execution, multipart, ListObjectsV2 XML or throughput claims.
+
+Generate the deterministic bilingual API inventory using the
+[Wang external API tool](https://github.com/neko233-com/wang-mig/blob/main/docs/api/external.md):
+point its `--project` to the checked S3 root with reviewed exact HTTP cache,
+`--metadata` to `docs/Metadata.json`, `--profile wang-s3-api`; run again
+with `--check`. Generated local JSON/HTML is included under docs/api.
+
+Generated bilingual API: actual checked entry inventory 28 declarations,
+8 individually reviewed bilingual public contracts, 20 structural-only
+implementation declarations and three global initializers omitted. Both
+28-anchor pages, JSON and deterministic byte-identical Check passed with
+the compiler above; no secret/global initializers or absolute paths exported.
+Reproduce using `python3 -B tools/GenerateApi.py --wang-root ../wang --wang <compiler>`,
+then add `--check` using the reviewed exact source/cache.

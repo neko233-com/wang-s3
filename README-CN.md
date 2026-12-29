@@ -1,0 +1,31 @@
+# wang-s3
+
+[English](README.md) | 简体中文 | [API](docs/api/zh-CN/index.html)
+
+Wang 实现的有界 S3 SigV4 请求签名及明确受限的本机回环对象接口。
+本阶段是签名与独立合成 HTTP 报文验证，**不是生产 AWS S3 安全客户端**。
+
+- `Sign`：纯签名，不联网。调用方提供可信小写主机、原始UTF8路径、
+  `Query`查询对、实际新UTC时间、区域、访问密钥、秘密及可选会话令牌。
+  路径只编码一次、不归一化；查询按编码后的键和值排序，支持重复键；
+  完整载荷SHA256，不支持预签名、SigV4a、自动凭据或时钟。
+  签名头及令牌敏感，不得打印记录。
+- `FetchLocal`：只允许 127.0.0.1:port 明文诊断传输，只用一次性测试凭据，
+  不可使用真实云密钥。GET/HEAD/PUT/DELETE；不自动跳转、重放；
+  暂拒绝POST，HTTP失败不返回原始正文，不提供完整S3 XML错误协议。
+- `ReadRangeLocal`：单次窗口1字节至1MiB；64位偏移和总长度，
+  检查精确206、强引用ETag、Content-Range及真实正文长度。
+  初始0偏移后续须显式传回相同ETag，使用签名If-Match。
+  ETag是表示身份而非完整内容哈希；调用方负责持久化、恢复及校验。
+- 单次签名载荷≤896KiB，响应线上数据≤4MiB，超时1..60000ms；
+  原始路径≤2048字节、查询及额外头各≤32项、编码后URL≤4096、
+  签名头≤16KiB。具体契约见英文及已生成双语API。
+
+验证：精确 Wang 1.0.10 macOS arm64；严格所有权检查，官方签名向量
+及非法输入 VM/Native 各4/4；独立 Python 回环签名校验及二进制PUT、
+1TiB逻辑范围、错误范围/ETag、302禁止跳转、截断、重复ETag拒绝
+VM/Native各7/7。只产生4字节范围测试载荷，未申请1TiB磁盘。
+精确HTTP依赖独立冷安装、锁不变及4个VM测试通过。未验证真实S3、
+TLS、Windows/Linux原生执行、multipart、ListObjectsV2、吞吐量。
+
+参见 [英文完整命令](README.md)、[PLAN](PLAN.md)。
