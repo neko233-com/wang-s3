@@ -253,3 +253,8 @@ from this HTTPS child; independent test tools only, no application dependency.
 
 Current source requires PascalCase aliases `S3`, `S3Https`, `WangHttp`, `WangHttps`. Historical lower-alias dependency examples and old HTTP pins above remain historical proof only; current exact HTTP source efa2511f6d8a63b89f3a1be14b043e4e487c2206. CWANG=0 Mac retirement compiler19f2689062bb: root strict ownership clean, 17/17 existing local synthetic VM tests, optional HTTPS local same-candidate graph 11/553/83 ownership clean. No actual cloud/service or new native/TLS peer acceptance.
 Existing external private owner/reflection/transport denial probes passed on canonical local graph; no network.
+
+## Exact canonical installed receipt
+
+Current immutable public source 4572f33d5fe6f4fad593910fdc8759646bed71f9, exact application v3 lock 4a926895cbd92e22ff453f4b527a2cd0adce5a8ebf19c4a3703b42796d48a31a unchanged, strict retirement19f2689 CWANG=0 Git-only PATH with network denied after acquisition: ok: 12 module(s), 554 function(s), 83 struct(s); ownership: ok (single-owner model). No actual live service/new native claim.
+Locked direct package API regenerated: {"curated": 14, "entries": 16, "omittedGlobalDeclarations": 0, "structuralOnly": 2}.
