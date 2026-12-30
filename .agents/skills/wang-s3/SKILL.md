@@ -44,7 +44,7 @@ and --check; unknown declarations stay structural only.
   `wang test tests/ListObjects.test.wang --strict -j 1` plus `--native`;
   `WANG_GATE_COMPILER=wang python3 -B integration/RunListPeer.py`.
   Only synthetic loopback; HTTPS typed page gate is separate.
-- `s3_https.ListObjectsVerified`: same bounded page and independent TLS
+- `S3Https.ListObjectsVerified`: same bounded page and independent TLS
   trust; Linux x64 actual synthetic 9/9. No arbitrary external plaintext.
 - Multipart pure plan/receipt helpers: `PlanMultipart`, `MultipartWindow`,
   `DecodeMultipartInitiation`, `RecordMultipartPart`, `PrepareMultipart...`,
@@ -77,7 +77,7 @@ and --check; unknown declarations stay structural only.
   delete; prior checkpoint retained, expected digest independently trusted.
   No dual-file atomicity or giant assembly. `tests/DownloadCursor.test.wang`
   VM/native and `integration/RunDownloadStorage.py` owned tiny fixture.
-- `s3_https.ReadDownloadWindowVerified`: explicit next trusted range, no
+- `S3Https.ReadDownloadWindowVerified`: explicit next trusted range, no
   disk/advance; use separate segment/checkpoint publications and explicit
   reconciliation. Actual Linux x64 synthetic7/7. `WANG_S3_NATIVE_PROFILE=download`.
 
@@ -91,3 +91,5 @@ and --check; unknown declarations stay structural only.
 - Never silently set `CWANG=1` or retry using a hosted toolchain after a stock failure. Unset transitional behavior or a link-only artifact is not proof of stock native execution. Report unsupported targets and actual gaps honestly.
 - `CWANG=1` is restricted to an explicitly selected user-supplied foreign C ABI, dynamic library or external provider. Current official adapters that still need a separately supplied archive may have explicitly selected `CWANG=1` transitional compatibility receipts only; this is not final/default acceptance. Keep exact pins and do not broaden runtime/platform claims.
 <!-- /wang-cwang-policy:v2 -->
+
+- Exact canonical current source 4572f33d5fe6f4fad593910fdc8759646bed71f9, HTTP efa2511; CWANG=0 strict retirement19f primary root 17/17 local VM actual and HTTPS local graph 11/553/83 ownership clean. Historical native/cloud/service proofs stay version-scoped.
