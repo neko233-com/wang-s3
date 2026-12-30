@@ -94,3 +94,8 @@ EN/ZH检查通过，1.6MiB专属缓存删除；未重复原生9/9。
 ## stock0 编译器内置提供器实际收据
 
 根和 HTTPS 子包精确 `8a04065654733a0998493e52c8a1a11578dcf7b3`，HTTP 根和 HTTPS 子包 `ec19cda03c975cf88c085ef19447426253bcdcb7`，v3 四行，锁哈希不变。Wang 1.0.10 编译器 SHA256 `f7ccb9242241c86021b59973947b904c161ef6453d13c1d9850f3309998db9c6`，公共核心8b3b3140；干净 HOME、仅 Git 源码托管 PATH、严格 12/540/83 模块/函数/结构、无外部 TLS archive/C 编译器/SDK。实际 Linux amd64 静态 ELF `ac5c3965602bc45d14b0f3f6bedf0c9df2b8dd880f2059213927f029b248c728`。**10/10 真实合成签名 TLS 分段组装；非特权 UID65534，持有式发布，错误 ETag/总长/证书链/CA/范围、已占用/竞争/过早结束拒绝**。物理 AArch64 Kiri 上缓存 amd64 guest、1 CPU/256MiB、network-none，合成临时目录及容器已清理。不推断物理 x64 性能、真实集群/云凭证、其他目标或 VM/WBC TLS。独立测试工具不是应用依赖，复现见英文 README。
+
+## Canonical migration receipt
+
+Current source requires PascalCase aliases `S3`, `S3Https`, `WangHttp`, `WangHttps`. Historical lower-alias dependency examples and old HTTP pins above remain historical proof only; current exact HTTP source efa2511f6d8a63b89f3a1be14b043e4e487c2206. CWANG=0 Mac retirement compiler19f2689062bb: root strict ownership clean, 17/17 existing local synthetic VM tests, optional HTTPS local same-candidate graph 11/553/83 ownership clean. No actual cloud/service or new native/TLS peer acceptance.
+Existing external private owner/reflection/transport denial probes passed on canonical local graph; no network.

@@ -3,10 +3,10 @@
 import os,pathlib,subprocess,tempfile
 ROOT=pathlib.Path(__file__).resolve().parent.parent
 compiler=os.environ.get("WANG_GATE_COMPILER","wang")
-start='import s3; import s3_https;\nfn main(){const plan=s3.PlanMultipart("fixture","large",4,5242880);const owner=s3_https.OpenMultipartSource("missing-fixture",plan);'
+start='import S3; import S3Https;\nfn main(){const plan=S3.PlanMultipart("fixture","large",4,5242880);const owner=S3Https.OpenMultipartSource("missing-fixture",plan);'
 with tempfile.TemporaryDirectory(prefix="wang-s3-source-private-") as temp:
     root=pathlib.Path(temp);(root/"src").mkdir()
-    (root/"wang.toml").write_text('[package]\nname="source-private"\nversion="0.1.0"\nentry="src/Main.wang"\n[dependencies]\ns3={path="'+str(ROOT.parent)+'"}\ns3_https={path="'+str(ROOT)+'"}\n')
+    (root/"wang.toml").write_text('[package]\nname="source-private"\nversion="0.1.0"\nentry="src/Main.wang"\n[dependencies]\nS3={path="'+str(ROOT.parent)+'"}\nS3Https={path="'+str(ROOT)+'"}\n')
     for expression in ['AssertEq(owner.handle,0);','Reflect.FieldSet(owner,"handle",0);','const other=Reflect.New("MultipartSource");']:
         (root/"src/Main.wang").write_text(start+expression+'}\n')
         run=subprocess.run([compiler,"check",str(root)],capture_output=True,text=True,timeout=30)

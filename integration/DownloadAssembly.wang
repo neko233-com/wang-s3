@@ -1,21 +1,21 @@
-import "../src/Lib.wang" as s3;
-import fs;
-fn range(dataHex:string,end:int64)->s3.RangeResult{return new s3.RangeResult{Ok:true,UnknownOutcome:false,Status:206,Error:"",Data:Crypto.HexDecodeBytes(dataHex),ETag:"\"v1\"",Total:7,End:end};}
+import "../src/Lib.wang" as S3;
+import FileSystem;
+fn range(dataHex:string,end:int64)->S3.RangeResult{return new S3.RangeResult{Ok:true,UnknownOutcome:false,Status:206,Error:"",Data:Crypto.HexDecodeBytes(dataHex),ETag:"\"v1\"",Total:7,End:end};}
 fn main(){const args=Os.Args();AssertEq(args.Len(),1);
- const plan=s3.PlanDownload("localhost:443","/asset","\"v1\"",7,4);Assert(plan.Ok);
- const a=s3.OpenDownloadAssembly(plan,"assets/assembled");
+ const plan=S3.PlanDownload("localhost:443","/asset","\"v1\"",7,4);Assert(plan.Ok);
+ const a=S3.OpenDownloadAssembly(plan,"assets/assembled");
  if(args[0]=="unsupported"){Assert(!a.Ready());AssertEq(a.Error(),"Unsupported");return;}
  Assert(a.Ready());const first=range("00ff807f",3);const second=range("aabbcc",6);
- Assert(a.AppendRange(first));Assert(!fs.exists("assets/assembled"));AssertEq(a.Cursor().NextOffset,4);
- Assert(a.AppendRange(second));const complete=a.Cursor();Assert(s3.NextDownloadWindow(complete).Complete);const receipt=a.Finish(complete.Chain);Assert(receipt.Ok&&receipt.Committed&&receipt.VisibilityKnown&&receipt.PathStable&&!receipt.Durable);AssertEq(receipt.AcceptedBytes,7);AssertEq(receipt.Chain,complete.Chain);Assert(!a.Ready()&&!a.Finish(complete.Chain).VisibilityKnown);
- AssertEq(Crypto.HexEncode(Result.UnwrapOr(fs.read_byte_range("assets/assembled",0,7),b"")),"00ff807faabbcc");
- const occupied=s3.OpenDownloadAssembly(plan,"assets/assembled");Assert(!occupied.Ready());AssertEq(occupied.Error(),"AlreadyExists");
- const race=s3.OpenDownloadAssembly(plan,"assets/race");Assert(race.AppendRange(first)&&race.AppendRange(second));fs.write_byte_buf("assets/race",b"old");const raceReceipt=race.Finish(race.Cursor().Chain);Assert(!raceReceipt.Ok&&!raceReceipt.Committed&&raceReceipt.VisibilityKnown);AssertEq(raceReceipt.Error,"AlreadyExists");AssertEq(fs.read_text("assets/race"),"old");
- const bad=s3.OpenDownloadAssembly(plan,"assets/bad");Assert(bad.AppendRange(first));Assert(!bad.AppendRange(first)&&!bad.Ready()&&!fs.exists("assets/bad"));
- const wrong=s3.OpenDownloadAssembly(plan,"assets/wrong");Assert(wrong.AppendRange(first)&&wrong.AppendRange(second));const mismatch=wrong.Finish("0000000000000000000000000000000000000000000000000000000000000000");Assert(!mismatch.Ok&&!mismatch.Committed&&mismatch.VisibilityKnown&&!fs.exists("assets/wrong"));
- const incomplete=s3.OpenDownloadAssembly(plan,"assets/incomplete");Assert(incomplete.AppendRange(first));Assert(!incomplete.Finish(incomplete.Cursor().Chain).Ok&&!fs.exists("assets/incomplete"));
- const saved=s3.OpenDownloadAssembly(plan,"assets/saved");const cursor=s3.BeginDownload(plan);const p=s3.ProposeDownloadWindow(cursor,first);const seg=s3.PublishDownloadSegment("segments",cursor,p,first.Data);Assert(seg.Ok);Assert(saved.AppendSegment("segments",p));const p2=s3.ProposeDownloadWindow(saved.Cursor(),second);const seg2=s3.PublishDownloadSegment("segments",saved.Cursor(),p2,second.Data);Assert(seg2.Ok);Assert(saved.AppendSegment("segments",p2));const savedReceipt=saved.Finish(saved.Cursor().Chain);Assert(savedReceipt.Ok&&savedReceipt.Chain==complete.Chain);AssertEq(Crypto.HexEncode(Result.UnwrapOr(fs.read_byte_range("assets/saved",0,7),b"")),"00ff807faabbcc");
- const tampered=s3.OpenDownloadAssembly(plan,"assets/tamper");fs.write_byte_buf(seg.Path,Crypto.HexDecodeBytes("00000000"));Assert(!tampered.AppendSegment("segments",p)&&!tampered.Ready()&&!fs.exists("assets/tamper"));
- const huge=s3.PlanDownload("localhost:443","/huge","\"v1\"",1099511627776,1048576);const logical=s3.OpenDownloadAssembly(huge,"assets/logical");Assert(logical.Ready()&&logical.Abort()&&!fs.exists("assets/logical"));
+ Assert(a.AppendRange(first));Assert(!FileSystem.exists("assets/assembled"));AssertEq(a.Cursor().NextOffset,4);
+ Assert(a.AppendRange(second));const complete=a.Cursor();Assert(S3.NextDownloadWindow(complete).Complete);const receipt=a.Finish(complete.Chain);Assert(receipt.Ok&&receipt.Committed&&receipt.VisibilityKnown&&receipt.PathStable&&!receipt.Durable);AssertEq(receipt.AcceptedBytes,7);AssertEq(receipt.Chain,complete.Chain);Assert(!a.Ready()&&!a.Finish(complete.Chain).VisibilityKnown);
+ AssertEq(Crypto.HexEncode(Result.UnwrapOr(FileSystem.read_byte_range("assets/assembled",0,7),b"")),"00ff807faabbcc");
+ const occupied=S3.OpenDownloadAssembly(plan,"assets/assembled");Assert(!occupied.Ready());AssertEq(occupied.Error(),"AlreadyExists");
+ const race=S3.OpenDownloadAssembly(plan,"assets/race");Assert(race.AppendRange(first)&&race.AppendRange(second));FileSystem.write_byte_buf("assets/race",b"old");const raceReceipt=race.Finish(race.Cursor().Chain);Assert(!raceReceipt.Ok&&!raceReceipt.Committed&&raceReceipt.VisibilityKnown);AssertEq(raceReceipt.Error,"AlreadyExists");AssertEq(FileSystem.read_text("assets/race"),"old");
+ const bad=S3.OpenDownloadAssembly(plan,"assets/bad");Assert(bad.AppendRange(first));Assert(!bad.AppendRange(first)&&!bad.Ready()&&!FileSystem.exists("assets/bad"));
+ const wrong=S3.OpenDownloadAssembly(plan,"assets/wrong");Assert(wrong.AppendRange(first)&&wrong.AppendRange(second));const mismatch=wrong.Finish("0000000000000000000000000000000000000000000000000000000000000000");Assert(!mismatch.Ok&&!mismatch.Committed&&mismatch.VisibilityKnown&&!FileSystem.exists("assets/wrong"));
+ const incomplete=S3.OpenDownloadAssembly(plan,"assets/incomplete");Assert(incomplete.AppendRange(first));Assert(!incomplete.Finish(incomplete.Cursor().Chain).Ok&&!FileSystem.exists("assets/incomplete"));
+ const saved=S3.OpenDownloadAssembly(plan,"assets/saved");const cursor=S3.BeginDownload(plan);const p=S3.ProposeDownloadWindow(cursor,first);const seg=S3.PublishDownloadSegment("segments",cursor,p,first.Data);Assert(seg.Ok);Assert(saved.AppendSegment("segments",p));const p2=S3.ProposeDownloadWindow(saved.Cursor(),second);const seg2=S3.PublishDownloadSegment("segments",saved.Cursor(),p2,second.Data);Assert(seg2.Ok);Assert(saved.AppendSegment("segments",p2));const savedReceipt=saved.Finish(saved.Cursor().Chain);Assert(savedReceipt.Ok&&savedReceipt.Chain==complete.Chain);AssertEq(Crypto.HexEncode(Result.UnwrapOr(FileSystem.read_byte_range("assets/saved",0,7),b"")),"00ff807faabbcc");
+ const tampered=S3.OpenDownloadAssembly(plan,"assets/tamper");FileSystem.write_byte_buf(seg.Path,Crypto.HexDecodeBytes("00000000"));Assert(!tampered.AppendSegment("segments",p)&&!tampered.Ready()&&!FileSystem.exists("assets/tamper"));
+ const huge=S3.PlanDownload("localhost:443","/huge","\"v1\"",1099511627776,1048576);const logical=S3.OpenDownloadAssembly(huge,"assets/logical");Assert(logical.Ready()&&logical.Abort()&&!FileSystem.exists("assets/logical"));
  Io.Println("S3 held assembly direct/saved segments/chain/occupied/stale/tamper/1TiB logical PASS");
 }

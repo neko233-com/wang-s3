@@ -59,14 +59,14 @@ Reference: [AWS S3 SigV4 single-chunk header authentication](https://docs.aws.am
 Named public package dependency (review an exact commit and lock):
 
 ```toml
-s3 = { git = "https://github.com/neko233-com/wang-s3", branch = "main" }
-http = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
+S3 = { git = "https://github.com/neko233-com/wang-s3", branch = "main" }
+WangHttp = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
 ```
 
 Root HTTP pin `ec19cda03c975cf88c085ef19447426253bcdcb7` is required by
 the declaring lock. On a fresh checkout, explicit install the exact HTTP
 dependency in the lock-owning project if the shared cache lacks it:
-`wang get . --install http --commit ec19cda03c975cf88c085ef19447426253bcdcb7 --reachable`.
+`wang get . --install WangHttp --commit ec19cda03c975cf88c085ef19447426253bcdcb7 --reachable`.
 Install a reviewed S3 root and declaring HTTP pin together in a fresh consumer.
 Do not silently upgrade either or use an arbitrary cache directory.
 
@@ -134,7 +134,7 @@ Actual Wang 1.0.10 frozen b0f1664 strict8/306/54; VM/native pure 3/3 each and
 independent HMAC HTTP page/continuation/error/scope/media/redirect/truncate
 8/8 each; 1TiB logical metadata only, bounded synthetic XML.
 
-Optional `s3_https.ListObjectsVerified` has separate actual Linux x64 native
+Optional `S3Https.ListObjectsVerified` has separate actual Linux x64 native
 TLS1.3 page gate9/9; see [HTTPS receipt](https/README.md). Root list proof
 remains unchanged.
 
@@ -228,3 +228,8 @@ and wrong ETag/total/occupied refusal; [receipt](https/README.md).
 
 - Optional Linux x64 anonymous held direct assembly: `OpenDownloadAssembly(plan,destination)`, explicit `AppendRange(checkedRange)` or `AppendSegment(directory,checkedProposal)`, `Cursor()`, `Finish(expectedChain)` or `Abort()`. Existing private parent, exact ETag/size/window chain, <=1MiB windows, no whole-file allocation, no file visible until atomic exclusive publication. Caller must supply authentic checked range and trusted expected chain (not server checksum); saved segment reread via held size+SHA, mismatched window consumes writer. No overwrite/replay, no crash-resume for anonymous file (persisted segment/checkpoint path remains separate). Inspect Committed/VisibilityKnown/PathStable/Durable independently; tmpfs durable=false, never replay unknown/committed. Requires Wang511243f6 or later verified held-writer support; Mac/Win Unsupported. Actual unprivileged Linux amd64 ELF bace3841cb554155df589f161735f83e7587f9f58afa0b302b0ecdba6dd94dda on Kiri AArch64 Docker28.0.0 via amd64 target execution (not physical x64 throughput), UID65534 CapEff0, synthetic7B direct/saved chain exact, occupied/partial/stale/tamper unchanged, 1TiB logical open+abort no allocation. Fixture `integration/DownloadAssembly.wang`. No real AWS or giant data.
 - 可选 Linux x64 匿名持有文件组装：显式范围或已校验分段，精确 ETag/长度/链；每窗口<=1MiB、不可见临时文件、不覆盖或重放，提交标记独立。匿名文件不支持崩溃恢复，既有持久化分段方案独立。普通UID实际7字节及1TiB逻辑打开/终止；AArch64宿主 amd64目标执行，非实体 x64 吞吐。
+
+## Canonical migration receipt
+
+Current source requires PascalCase aliases `S3`, `S3Https`, `WangHttp`, `WangHttps`. Historical lower-alias dependency examples and old HTTP pins above remain historical proof only; current exact HTTP source efa2511f6d8a63b89f3a1be14b043e4e487c2206. CWANG=0 Mac retirement compiler19f2689062bb: root strict ownership clean, 17/17 existing local synthetic VM tests, optional HTTPS local same-candidate graph 11/553/83 ownership clean. No actual cloud/service or new native/TLS peer acceptance.
+Existing external private owner/reflection/transport denial probes passed on canonical local graph; no network.

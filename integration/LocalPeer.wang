@@ -1,4 +1,4 @@
-import "../src/Lib.wang" as s3;
+import "../src/Lib.wang" as S3;
 const Access:string="EXAMPLEACCESS";
 const Secret:string="synthetic-local-secret";
 const Token:string="synthetic-token";
@@ -7,13 +7,13 @@ const Region:string="us-east-1";
 fn main(){
     const args=Os.Args();AssertEq(args.Len(),2);const mode=args[0];const endpoint=args[1];
     if(mode=="put"){
-        const query:List<s3.QueryParameter> = List.New();query.Push(s3.Query("versionId","a+b"));
+        const query:List<S3.QueryParameter> = List.New();query.Push(S3.Query("versionId","a+b"));
         const headers:Map<string,string> = Map.New();headers.Set("Content-Type","application/octet-stream");
-        const reply=s3.FetchLocal("PUT",endpoint,"/bucket/空 %//object",query,headers,Crypto.HexDecodeBytes("00ff807f"),Access,Secret,Token,Region,Timestamp,2000,1024);
+        const reply=S3.FetchLocal("PUT",endpoint,"/bucket/空 %//object",query,headers,Crypto.HexDecodeBytes("00ff807f"),Access,Secret,Token,Region,Timestamp,2000,1024);
         Assert(reply.Ok&&!reply.UnknownOutcome);AssertEq(reply.Status,200);AssertEq(reply.ETag,"\"object-v1\"");
         return;
     }
-    const result=s3.ReadRangeLocal(endpoint,"/bucket/large",1099511627772,4,"\"object-v1\"",Access,Secret,Token,Region,Timestamp,500);
+    const result=S3.ReadRangeLocal(endpoint,"/bucket/large",1099511627772,4,"\"object-v1\"",Access,Secret,Token,Region,Timestamp,500);
     if(mode=="range"){
         Assert(result.Ok&&!result.UnknownOutcome);AssertEq(result.Total,1099511627776);AssertEq(result.End,1099511627775);
         AssertEq(result.ETag,"\"object-v1\"");AssertEq(Crypto.HexEncode(result.Data),"00ff807f");

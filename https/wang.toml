@@ -5,5 +5,5 @@ entry = "src/Lib.wang"
 description = "Optional native Linux x64 verified TLS1.3 S3 SigV4 client"
 
 [dependencies]
-s3 = { git = "https://github.com/neko233-com/wang-s3", branch = "main" }
-https = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }
+S3 = { git = "https://github.com/neko233-com/wang-s3", branch = "main" }
+WangHttps = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }

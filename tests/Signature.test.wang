@@ -1,29 +1,29 @@
-import "../src/Lib.wang" as s3;
+import "../src/Lib.wang" as S3;
 const Access:string="AKIAIOSFODNN7EXAMPLE";
 const Secret:string="wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";
 const Timestamp:string="20130524T000000Z";
 @Test
 fn OfficialRangeSignature(){
     const headers:Map<string,string> = Map.New();headers.Set("Range","bytes=0-9");
-    const query:List<s3.QueryParameter> = List.New();
-    const request=s3.Sign("GET","examplebucket.s3.amazonaws.com","/test.txt",query,headers,Bytes.New(0),Access,Secret,"","us-east-1",Timestamp);
+    const query:List<S3.QueryParameter> = List.New();
+    const request=S3.Sign("GET","examplebucket.s3.amazonaws.com","/test.txt",query,headers,Bytes.New(0),Access,Secret,"","us-east-1",Timestamp);
     Assert(request.Ok);
     AssertEq(request.Target,"/test.txt");
     Assert(request.Headers.Get("authorization").EndsWith("Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41"));
 }
 @Test
 fn OfficialListSignature(){
-    const query:List<s3.QueryParameter> = List.New();query.Push(s3.Query("prefix","J"));query.Push(s3.Query("max-keys","2"));
-    const request=s3.Sign("GET","examplebucket.s3.amazonaws.com","/",query,Map.New(),Bytes.New(0),Access,Secret,"","us-east-1",Timestamp);
+    const query:List<S3.QueryParameter> = List.New();query.Push(S3.Query("prefix","J"));query.Push(S3.Query("max-keys","2"));
+    const request=S3.Sign("GET","examplebucket.s3.amazonaws.com","/",query,Map.New(),Bytes.New(0),Access,Secret,"","us-east-1",Timestamp);
     Assert(request.Ok);AssertEq(request.Target,"/?max-keys=2&prefix=J");
     Assert(request.Headers.Get("authorization").EndsWith("Signature=34b48302e7b5fa45bde8084f4b7868a86f0a534bc59db6670ed5711ef69dc6f7"));
 }
 @Test
 fn RawPathQueryAndToken(){
-    const query:List<s3.QueryParameter> = List.New();
-    query.Push(s3.Query("a-","x"));query.Push(s3.Query("a","z"));query.Push(s3.Query("a"," "));query.Push(s3.Query("a","a"));query.Push(s3.Query("符","?"));
+    const query:List<S3.QueryParameter> = List.New();
+    query.Push(S3.Query("a-","x"));query.Push(S3.Query("a","z"));query.Push(S3.Query("a"," "));query.Push(S3.Query("a","a"));query.Push(S3.Query("符","?"));
     const headers:Map<string,string> = Map.New();headers.Set("X-Amz-Meta-Example","   a\tb  ");
-    const request=s3.Sign("PUT","examplebucket.s3.amazonaws.com","/a//../空 %2f",query,headers,Crypto.HexDecodeBytes("00ff80"),Access,Secret,"token-fixture","us-east-1",Timestamp);
+    const request=S3.Sign("PUT","examplebucket.s3.amazonaws.com","/a//../空 %2f",query,headers,Crypto.HexDecodeBytes("00ff80"),Access,Secret,"token-fixture","us-east-1",Timestamp);
     Assert(request.Ok);
     AssertEq(request.Target,"/a//../%E7%A9%BA%20%252f?%E7%AC%A6=%3F&a=%20&a=a&a=z&a-=x");
     AssertEq(request.Headers.Get("x-amz-meta-example"),"a b");
@@ -32,26 +32,26 @@ fn RawPathQueryAndToken(){
 }
 @Test
 fn AdmissionRejectsMalformedInputs(){
-    const query:List<s3.QueryParameter> = List.New();const headers:Map<string,string> = Map.New();const data=Bytes.New(0);
-    headers.Set("x-amz-date","wrong");Assert(!s3.Sign("GET","example.com","/",query,headers,data,Access,Secret,"","us-east-1",Timestamp).Ok);
-    headers.Clear();headers.Set("range","a\r\nb");Assert(!s3.Sign("GET","example.com","/",query,headers,data,Access,Secret,"","us-east-1",Timestamp).Ok);
-    headers.Clear();headers.Set("Range","bytes=0-1");headers.Set("range","bytes=0-2");Assert(!s3.Sign("GET","example.com","/",query,headers,data,Access,Secret,"","us-east-1",Timestamp).Ok);
-    headers.Clear();Assert(!s3.Sign("GET","example.com:65536","/",query,headers,data,Access,Secret,"","us-east-1",Timestamp).Ok);
-    Assert(!s3.Sign("GET","example.com","/",query,headers,data,Access,Secret,"","us-east-1","20131324T000000Z").Ok);
-    Assert(!s3.Sign("GET","example.com","/",query,headers,Bytes.New(1),Access,Secret,"","us-east-1",Timestamp).Ok);
-    Assert(!s3.FetchLocal("GET","192.0.2.1:80","/",query,headers,data,Access,Secret,"","us-east-1",Timestamp,100,128).Ok);
-    Assert(!s3.ReadRangeLocal("127.0.0.1:9","/object",1,1,"",Access,Secret,"","us-east-1",Timestamp,100).Ok);
+    const query:List<S3.QueryParameter> = List.New();const headers:Map<string,string> = Map.New();const data=Bytes.New(0);
+    headers.Set("x-amz-date","wrong");Assert(!S3.Sign("GET","example.com","/",query,headers,data,Access,Secret,"","us-east-1",Timestamp).Ok);
+    headers.Clear();headers.Set("range","a\r\nb");Assert(!S3.Sign("GET","example.com","/",query,headers,data,Access,Secret,"","us-east-1",Timestamp).Ok);
+    headers.Clear();headers.Set("Range","bytes=0-1");headers.Set("range","bytes=0-2");Assert(!S3.Sign("GET","example.com","/",query,headers,data,Access,Secret,"","us-east-1",Timestamp).Ok);
+    headers.Clear();Assert(!S3.Sign("GET","example.com:65536","/",query,headers,data,Access,Secret,"","us-east-1",Timestamp).Ok);
+    Assert(!S3.Sign("GET","example.com","/",query,headers,data,Access,Secret,"","us-east-1","20131324T000000Z").Ok);
+    Assert(!S3.Sign("GET","example.com","/",query,headers,Bytes.New(1),Access,Secret,"","us-east-1",Timestamp).Ok);
+    Assert(!S3.FetchLocal("GET","192.0.2.1:80","/",query,headers,data,Access,Secret,"","us-east-1",Timestamp,100,128).Ok);
+    Assert(!S3.ReadRangeLocal("127.0.0.1:9","/object",1,1,"",Access,Secret,"","us-east-1",Timestamp,100).Ok);
 }
 @Test
 fn SharedRangeMetadataPolicy(){
-    const ready=s3.PrepareRange("localhost:443","/bucket/large",1099511627772,4,"\"object-v1\"",Access,Secret,"","us-east-1",Timestamp);
+    const ready=S3.PrepareRange("localhost:443","/bucket/large",1099511627772,4,"\"object-v1\"",Access,Secret,"","us-east-1",Timestamp);
     Assert(ready.Ok);AssertEq(ready.Headers.Get("range"),"bytes=1099511627772-1099511627775");AssertEq(ready.Headers.Get("if-match"),"\"object-v1\"");
-    Assert(!s3.PrepareRange("localhost:443","/bucket/large",1,4,"",Access,Secret,"","us-east-1",Timestamp).Ok);
-    Assert(!s3.PrepareRange("localhost:443","/bucket/large",9223372036854775807,4,"\"object-v1\"",Access,Secret,"","us-east-1",Timestamp).Ok);
+    Assert(!S3.PrepareRange("localhost:443","/bucket/large",1,4,"",Access,Secret,"","us-east-1",Timestamp).Ok);
+    Assert(!S3.PrepareRange("localhost:443","/bucket/large",9223372036854775807,4,"\"object-v1\"",Access,Secret,"","us-east-1",Timestamp).Ok);
     const headers:Map<string,string> = Map.New();headers.Set("content-range","bytes 1099511627772-1099511627775/1099511627776");headers.Set("etag","\"object-v1\"");
-    const valid=s3.ValidateRangeResponse(206,headers,4,1099511627772,4,"\"object-v1\"");
+    const valid=S3.ValidateRangeResponse(206,headers,4,1099511627772,4,"\"object-v1\"");
     Assert(valid.Ok);AssertEq(valid.Total,1099511627776);
-    Assert(!s3.ValidateRangeResponse(206,headers,3,1099511627772,4,"\"object-v1\"").Ok);
-    Assert(!s3.ValidateRangeResponse(206,headers,4,1099511627772,4,"\"different\"").Ok);
-    Assert(!s3.ValidateRangeResponse(200,headers,4,1099511627772,4,"\"object-v1\"").Ok);
+    Assert(!S3.ValidateRangeResponse(206,headers,3,1099511627772,4,"\"object-v1\"").Ok);
+    Assert(!S3.ValidateRangeResponse(206,headers,4,1099511627772,4,"\"different\"").Ok);
+    Assert(!S3.ValidateRangeResponse(200,headers,4,1099511627772,4,"\"object-v1\"").Ok);
 }

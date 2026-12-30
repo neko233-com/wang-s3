@@ -1,23 +1,23 @@
-import s3;
-import s3_https;
-import fs;
+import S3;
+import S3Https;
+import FileSystem;
 const Access:string="EXAMPLEACCESS";const Secret:string="synthetic-local-secret";const Token:string="synthetic-token";const Date:string="20261229T000000Z";const Region:string="us-east-1";
 fn main(){
- const args=Os.Args();AssertEq(args.Len(),4);const mode=args[0];const endpoint=args[1];const ca=Crypto.HexDecodeBytes(fs.read_bytes(args[2]));const expected=args[3];const host="localhost:"+endpoint.Split(":")[1];const plan=s3.PlanDownload(host,"/asset/空","\"v1\"",7,4);Assert(plan.Ok);
- if(mode=="occupied"){fs.write_byte_buf("assets/out",b"old");}
- const assembly=s3.OpenDownloadAssembly(plan,"assets/out");if(mode=="occupied"){Assert(!assembly.Ready()&&assembly.Error()=="AlreadyExists");return;}Assert(assembly.Ready());
+ const args=Os.Args();AssertEq(args.Len(),4);const mode=args[0];const endpoint=args[1];const ca=Crypto.HexDecodeBytes(FileSystem.read_bytes(args[2]));const expected=args[3];const host="localhost:"+endpoint.Split(":")[1];const plan=S3.PlanDownload(host,"/asset/空","\"v1\"",7,4);Assert(plan.Ok);
+ if(mode=="occupied"){FileSystem.write_byte_buf("assets/out",b"old");}
+ const assembly=S3.OpenDownloadAssembly(plan,"assets/out");if(mode=="occupied"){Assert(!assembly.Ready()&&assembly.Error()=="AlreadyExists");return;}Assert(assembly.Ready());
  var name="localhost";if(mode=="scope"){name="different.example";}
- const first=s3_https.AppendDownloadAssemblyVerified(endpoint,name,ca,assembly,Access,Secret,Token,Region,Date,2000);
- if(mode=="wrong_etag"||mode=="wrong_total"||mode=="wrong_ca"||mode=="scope"){Assert(!first&&!assembly.Ready()&&!fs.exists("assets/out"));return;}
- Assert(first&&!fs.exists("assets/out"));AssertEq(assembly.Cursor().NextOffset,4);
- if(mode=="early"){Assert(!assembly.Finish(expected).Ok&&!fs.exists("assets/out"));return;}
- const last=s3_https.AppendDownloadAssemblyVerified(endpoint,name,ca,assembly,Access,Secret,Token,Region,Date,2000);
- if(mode=="wrong_second_etag"){Assert(!last&&!assembly.Ready()&&!fs.exists("assets/out"));return;}Assert(last&&!fs.exists("assets/out"));AssertEq(assembly.Cursor().Chain,expected);
- if(mode=="race"){fs.write_byte_buf("assets/out",b"old");}
+ const first=S3Https.AppendDownloadAssemblyVerified(endpoint,name,ca,assembly,Access,Secret,Token,Region,Date,2000);
+ if(mode=="wrong_etag"||mode=="wrong_total"||mode=="wrong_ca"||mode=="scope"){Assert(!first&&!assembly.Ready()&&!FileSystem.exists("assets/out"));return;}
+ Assert(first&&!FileSystem.exists("assets/out"));AssertEq(assembly.Cursor().NextOffset,4);
+ if(mode=="early"){Assert(!assembly.Finish(expected).Ok&&!FileSystem.exists("assets/out"));return;}
+ const last=S3Https.AppendDownloadAssemblyVerified(endpoint,name,ca,assembly,Access,Secret,Token,Region,Date,2000);
+ if(mode=="wrong_second_etag"){Assert(!last&&!assembly.Ready()&&!FileSystem.exists("assets/out"));return;}Assert(last&&!FileSystem.exists("assets/out"));AssertEq(assembly.Cursor().Chain,expected);
+ if(mode=="race"){FileSystem.write_byte_buf("assets/out",b"old");}
  var chain=expected;if(mode=="wrong_chain"){chain=Crypto.Sha256("wrong");}
  const receipt=assembly.Finish(chain);
- if(mode=="race"){Assert(!receipt.Ok&&!receipt.Committed&&receipt.VisibilityKnown&&receipt.Error=="AlreadyExists");AssertEq(fs.read_text("assets/out"),"old");}
- else if(mode=="wrong_chain"){Assert(!receipt.Ok&&!receipt.Committed&&receipt.VisibilityKnown&&!fs.exists("assets/out"));}
- else{Assert(receipt.Ok&&receipt.Committed&&receipt.VisibilityKnown&&receipt.PathStable&&!receipt.Durable);AssertEq(receipt.AcceptedBytes,7);AssertEq(receipt.Chain,expected);AssertEq(Crypto.HexEncode(Result.UnwrapOr(fs.read_byte_range("assets/out",0,7),b"")),"00ff807faabbcc");}
+ if(mode=="race"){Assert(!receipt.Ok&&!receipt.Committed&&receipt.VisibilityKnown&&receipt.Error=="AlreadyExists");AssertEq(FileSystem.read_text("assets/out"),"old");}
+ else if(mode=="wrong_chain"){Assert(!receipt.Ok&&!receipt.Committed&&receipt.VisibilityKnown&&!FileSystem.exists("assets/out"));}
+ else{Assert(receipt.Ok&&receipt.Committed&&receipt.VisibilityKnown&&receipt.PathStable&&!receipt.Durable);AssertEq(receipt.AcceptedBytes,7);AssertEq(receipt.Chain,expected);AssertEq(Crypto.HexEncode(Result.UnwrapOr(FileSystem.read_byte_range("assets/out",0,7),b"")),"00ff807faabbcc");}
  Assert(!assembly.Ready());Assert(!assembly.Finish(chain).VisibilityKnown);
 }

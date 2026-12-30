@@ -44,7 +44,7 @@ TLS、Windows/Linux原生执行、multipart、ListObjectsV2、吞吐量。
 目录桶、远程明文；签名请求目标长度进一步限制令牌。严格8/306/54，
 纯VM/Native各3/3，独立HMAC报文各8/8，仅1TiB逻辑元数据。
 
-可选 `s3_https.ListObjectsVerified` 实际 Linux x64 TLS1.3 分页验收9/9，
+可选 `S3Https.ListObjectsVerified` 实际 Linux x64 TLS1.3 分页验收9/9，
 参见[HTTPS验收](https/README-CN.md)，根包范围不变。
 
 ### 纯显式多段上传规划
@@ -105,3 +105,8 @@ Wang1.0.10新编译器实际严格8/355/62，官方三分块黄金向量VM/Nativ
 
 - Optional Linux x64 anonymous held direct assembly: `OpenDownloadAssembly(plan,destination)`, explicit `AppendRange(checkedRange)` or `AppendSegment(directory,checkedProposal)`, `Cursor()`, `Finish(expectedChain)` or `Abort()`. Existing private parent, exact ETag/size/window chain, <=1MiB windows, no whole-file allocation, no file visible until atomic exclusive publication. Caller must supply authentic checked range and trusted expected chain (not server checksum); saved segment reread via held size+SHA, mismatched window consumes writer. No overwrite/replay, no crash-resume for anonymous file (persisted segment/checkpoint path remains separate). Inspect Committed/VisibilityKnown/PathStable/Durable independently; tmpfs durable=false, never replay unknown/committed. Requires Wang511243f6 or later verified held-writer support; Mac/Win Unsupported. Actual unprivileged Linux amd64 ELF bace3841cb554155df589f161735f83e7587f9f58afa0b302b0ecdba6dd94dda on Kiri AArch64 Docker28.0.0 via amd64 target execution (not physical x64 throughput), UID65534 CapEff0, synthetic7B direct/saved chain exact, occupied/partial/stale/tamper unchanged, 1TiB logical open+abort no allocation. Fixture `integration/DownloadAssembly.wang`. No real AWS or giant data.
 - 可选 Linux x64 匿名持有文件组装：显式范围或已校验分段，精确 ETag/长度/链；每窗口<=1MiB、不可见临时文件、不覆盖或重放，提交标记独立。匿名文件不支持崩溃恢复，既有持久化分段方案独立。普通UID实际7字节及1TiB逻辑打开/终止；AArch64宿主 amd64目标执行，非实体 x64 吞吐。
+
+## Canonical migration receipt
+
+Current source requires PascalCase aliases `S3`, `S3Https`, `WangHttp`, `WangHttps`. Historical lower-alias dependency examples and old HTTP pins above remain historical proof only; current exact HTTP source efa2511f6d8a63b89f3a1be14b043e4e487c2206. CWANG=0 Mac retirement compiler19f2689062bb: root strict ownership clean, 17/17 existing local synthetic VM tests, optional HTTPS local same-candidate graph 11/553/83 ownership clean. No actual cloud/service or new native/TLS peer acceptance.
+Existing external private owner/reflection/transport denial probes passed on canonical local graph; no network.

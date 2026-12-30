@@ -37,14 +37,14 @@ Consumer declares exact public named refs together (both root/child pairs
 must share each respective immutable source):
 
 ```toml
-s3 = { git = "https://github.com/neko233-com/wang-s3", branch = "main" }
-s3_https = { git_package = { origin = "https://github.com/neko233-com/wang-s3", branch = "main", subdir = "https" } }
-http = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
-https = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }
+S3 = { git = "https://github.com/neko233-com/wang-s3", branch = "main" }
+S3Https = { git_package = { origin = "https://github.com/neko233-com/wang-s3", branch = "main", subdir = "https" } }
+WangHttp = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
+WangHttps = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }
 ```
 
-Install with `wang get . --install s3_https --commit <reviewed same-source S3 SHA>
---install https --commit ec19cda03c975cf88c085ef19447426253bcdcb7 --reachable`.
+Install with `wang get . --install S3Https --commit <reviewed same-source S3 SHA>
+--install WangHttps --commit ec19cda03c975cf88c085ef19447426253bcdcb7 --reachable`.
 The root S3 declaring lock requires that exact HTTP source. Child deliberately
 does not commit a self-referential future root lock. Do not implicitly change
 pins or install incompatible HTTP child source. Only explicit native
@@ -248,3 +248,8 @@ No physical x64 throughput, live cluster, cloud credentials, other targets
 or VM/WBC TLS claim. Reproduce using reviewed absolute compiler and
 `CWANG=0 WANG_GATE_PREPARE_PEER=1 WANG_S3_NATIVE_PROFILE=assembly bash scripts/RunNativeGate.sh 8a04065654733a0998493e52c8a1a11578dcf7b3`
 from this HTTPS child; independent test tools only, no application dependency.
+
+## Canonical migration receipt
+
+Current source requires PascalCase aliases `S3`, `S3Https`, `WangHttp`, `WangHttps`. Historical lower-alias dependency examples and old HTTP pins above remain historical proof only; current exact HTTP source efa2511f6d8a63b89f3a1be14b043e4e487c2206. CWANG=0 Mac retirement compiler19f2689062bb: root strict ownership clean, 17/17 existing local synthetic VM tests, optional HTTPS local same-candidate graph 11/553/83 ownership clean. No actual cloud/service or new native/TLS peer acceptance.
+Existing external private owner/reflection/transport denial probes passed on canonical local graph; no network.

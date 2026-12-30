@@ -1,8 +1,8 @@
-import http;
-import utf8;
-import uri;
-import binary;
-import fs;
+import WangHttp;
+import Utf8;
+import Uri;
+import Binary;
+import FileSystem;
 
 pub class QueryParameter { Name:string; Value:string; }
 pub class SignedRequest { Ok:bool; Error:string; Method:string; Target:string; Headers:Map<string,string>; }
@@ -14,7 +14,7 @@ const MaxWindow:int32=1048576;
 const MaxHeaders:int32=16384;
 
 pub fn Query(name:string,value:string)->QueryParameter { return new QueryParameter { Name:name, Value:value }; }
-fn ValidUtf8(value:string)->bool { return utf8.valid(value.AsBytes()); }
+fn ValidUtf8(value:string)->bool { return Utf8.valid(value.AsBytes()); }
 fn ByteHex(value:int32)->string { const digits="0123456789ABCDEF";return digits.Substr(value/16,1)+digits.Substr(value%16,1); }
 fn IsUnreserved(value:int32)->bool { return (value>=65&&value<=90)||(value>=97&&value<=122)||(value>=48&&value<=57)||value==45||value==46||value==95||value==126; }
 fn Encode(value:string,slash:bool)->string {
@@ -135,7 +135,7 @@ pub fn FetchLocal(method:string,endpoint:string,path:string,query:List<QueryPara
     for segment in path.Split("/"){if(segment=="."||segment==".."){return Failed("ambiguous_path",false,0);}}
     const request=Sign(method,endpoint,path,query,headers,body,accessKey,secretKey,sessionToken,region,timestamp);
     if(!request.Ok){return Failed(request.Error,false,0);}
-    const reply=http.FetchBytesBounded(method,"http://"+endpoint+request.Target,request.Headers,body,endpoint,timeoutMs,maxResponseBytes);
+    const reply=WangHttp.FetchBytesBounded(method,"http://"+endpoint+request.Target,request.Headers,body,endpoint,timeoutMs,maxResponseBytes);
     if(!reply.TransportOk){return Failed("transport_failed",reply.UnknownOutcome,reply.Response.Status);}
     const status=reply.Response.Status;
     if(!reply.Response.Ok){return Failed("http_status",false,status);}
@@ -181,7 +181,7 @@ pub fn ReadRangeLocal(endpoint:string,path:string,start:int64,count:int32,expect
     if(!Loopback(endpoint)||timeoutMs<1||timeoutMs>60000){return RangeFailure("invalid_range",false,0);}
     const request=PrepareRange(endpoint,path,start,count,expectedETag,accessKey,secretKey,sessionToken,region,timestamp);
     if(!request.Ok){return RangeFailure(request.Error,false,0);}
-    const reply=http.FetchBytesBounded("GET","http://"+endpoint+request.Target,request.Headers,Bytes.New(0),endpoint,timeoutMs,count+65536);
+    const reply=WangHttp.FetchBytesBounded("GET","http://"+endpoint+request.Target,request.Headers,Bytes.New(0),endpoint,timeoutMs,count+65536);
     if(!reply.TransportOk){return RangeFailure("transport_failed",reply.UnknownOutcome,reply.Response.Status);}
     const result=ValidateRangeResponse(reply.Response.Status,reply.Response.Headers,reply.Response.Body.Len(),start,count,expectedETag);
     if(!result.Ok){return RangeFailure(result.Error,false,reply.Response.Status);}
@@ -241,10 +241,10 @@ fn readXmlFields(cursor:XmlCursor,end:string,allowed:List<string>)->XmlFields{
         if(empty){fields.Set(name,"");}else{const text=cursor.text();if(!text.Ok||cursor.tag()!="/"+name){return xmlFieldsFail();}fields.Set(name,text.Value);}
     }return xmlFieldsFail();
 }
-fn decodeListKey(text:string)->XmlText{const decoded=uri.unescape(text);if(!decoded.ok||decoded.value.AsBytes().Len()>1024){return xmlFail();}return new XmlText{Ok:true,Value:decoded.value};}
+fn decodeListKey(text:string)->XmlText{const decoded=Uri.unescape(text);if(!decoded.ok||decoded.value.AsBytes().Len()>1024){return xmlFail();}return new XmlText{Ok:true,Value:decoded.value};}
 // Pure parsing of a complete HTTP200 body. No automatic pagination or network.
 pub fn DecodeListObjects(data:bytes,spec:ListSpec)->ListPage{
-    if(!listScope(spec)||data.Len()<1||data.Len()>262144||!utf8.valid(data)){return listFailure("list_input_limit",200,false);}
+    if(!listScope(spec)||data.Len()<1||data.Len()>262144||!Utf8.valid(data)){return listFailure("list_input_limit",200,false);}
     const cursor=new XmlCursor{Data:data.Slice(0,data.Len()),Pos:0};var root=cursor.tag();
     if(root=="?xml version=\"1.0\" encoding=\"UTF-8\"?"){root=cursor.tag();}
     if(root!="ListBucketResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\""){return listFailure("invalid_xml_root",200,false);}
@@ -283,7 +283,7 @@ pub fn DecodeListObjects(data:bytes,spec:ListSpec)->ListPage{
 pub fn ListObjectsLocal(endpoint:string,path:string,spec:ListSpec,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->ListPage{
     if(!Loopback(endpoint)||timeoutMs<1||timeoutMs>60000){return listFailure("invalid_local_policy",0,false);}
     const request=PrepareListObjects(endpoint,path,spec,accessKey,secretKey,sessionToken,region,timestamp);if(!request.Ok){return listFailure(request.Error,0,false);}
-    const reply=http.FetchBytesBounded("GET","http://"+endpoint+request.Target,request.Headers,Bytes.New(0),endpoint,timeoutMs,327680);
+    const reply=WangHttp.FetchBytesBounded("GET","http://"+endpoint+request.Target,request.Headers,Bytes.New(0),endpoint,timeoutMs,327680);
     if(!reply.TransportOk){return listFailure("transport_failed",reply.Response.Status,reply.UnknownOutcome);}
     return ValidateListResponse(reply.Response.Status,reply.Response.Headers,reply.Response.Body,spec);
 }
@@ -328,7 +328,7 @@ fn validActive(state:MultipartState)->bool{
 fn stateCopy(state:MultipartState,phase:string,tag:string)->MultipartState{return new MultipartState{Ok:true,Error:"",Phase:phase,Plan:copyMultiPlan(state.Plan),UploadId:state.UploadId,Parts:copyParts(state.Parts),ETag:tag};}
 fn xmlEscape(text:string)->string{return text.Replace("&","&amp;").Replace("<","&lt;").Replace(">","&gt;").Replace("\"","&quot;").Replace("'","&apos;");}
 fn multipartFields(data:bytes,rootName:string,allowed:List<string>)->XmlFields{
-    if(data.Len()<1||data.Len()>65536||!utf8.valid(data)){return xmlFieldsFail();}
+    if(data.Len()<1||data.Len()>65536||!Utf8.valid(data)){return xmlFieldsFail();}
     const cursor=new XmlCursor{Data:data.Slice(0,data.Len()),Pos:0};var root=cursor.tag();if(root=="?xml version=\"1.0\" encoding=\"UTF-8\"?"){root=cursor.tag();}
     if(root!=rootName+" xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\""){return xmlFieldsFail();}const fields=readXmlFields(cursor,rootName,allowed);if(!fields.Ok||!cursor.ended()){return xmlFieldsFail();}return fields;
 }
@@ -414,25 +414,25 @@ fn localMultipartPolicy(endpoint:string,plan:MultipartPlan,timeoutMs:int32)->boo
 pub fn InitiateMultipartLocal(endpoint:string,plan:MultipartPlan,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->MultipartWireResult{
     const empty=badMultipartState("not_initiated");if(!localMultipartPolicy(endpoint,plan,timeoutMs)){return wireFailed(plan,empty,"invalid_local_policy",0,false);}
     const prepared=PrepareMultipartInitiation(endpoint,plan,accessKey,secretKey,sessionToken,region,timestamp);if(!prepared.Ok){return wireFailed(plan,empty,prepared.Error,0,false);}
-    const reply=http.FetchBytesBounded("POST","http://"+endpoint+prepared.Request.Target,prepared.Request.Headers,prepared.Body,endpoint,timeoutMs,131072);
+    const reply=WangHttp.FetchBytesBounded("POST","http://"+endpoint+prepared.Request.Target,prepared.Request.Headers,prepared.Body,endpoint,timeoutMs,131072);
     return ResolveMultipartInitiation(plan,reply.TransportOk,reply.UnknownOutcome,reply.Response.Status,reply.Response.Headers,reply.Response.Body);
 }
 pub fn UploadMultipartFinalLocal(endpoint:string,state:MultipartState,body:bytes,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->MultipartWireResult{
     if(!localMultipartPolicy(endpoint,state.Plan,timeoutMs)){return wireFailed(state.Plan,state,"invalid_local_policy",0,false);}
     const prepared=PrepareMultipartFinalPart(endpoint,state,body,accessKey,secretKey,sessionToken,region,timestamp);if(!prepared.Ok){return wireFailed(state.Plan,state,prepared.Error,0,false);}
-    const reply=http.FetchBytesBounded("PUT","http://"+endpoint+prepared.Request.Target,prepared.Request.Headers,prepared.Body,endpoint,timeoutMs,131072);
+    const reply=WangHttp.FetchBytesBounded("PUT","http://"+endpoint+prepared.Request.Target,prepared.Request.Headers,prepared.Body,endpoint,timeoutMs,131072);
     return ResolveMultipartPart(state,reply.TransportOk,reply.UnknownOutcome,reply.Response.Status,reply.Response.Headers,reply.Response.Body.Len(),body.Len() as int64);
 }
 pub fn CompleteMultipartLocal(endpoint:string,state:MultipartState,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->MultipartWireResult{
     if(!localMultipartPolicy(endpoint,state.Plan,timeoutMs)){return wireFailed(state.Plan,state,"invalid_local_policy",0,false);}
     const prepared=PrepareMultipartComplete(endpoint,state,accessKey,secretKey,sessionToken,region,timestamp);if(!prepared.Ok){return wireFailed(state.Plan,state,prepared.Error,0,false);}
-    const reply=http.FetchBytesBounded("POST","http://"+endpoint+prepared.Request.Target,prepared.Request.Headers,prepared.Body,endpoint,timeoutMs,131072);
+    const reply=WangHttp.FetchBytesBounded("POST","http://"+endpoint+prepared.Request.Target,prepared.Request.Headers,prepared.Body,endpoint,timeoutMs,131072);
     return ResolveMultipartComplete(state,reply.TransportOk,reply.UnknownOutcome,reply.Response.Status,reply.Response.Headers,reply.Response.Body);
 }
 pub fn AbortMultipartLocal(endpoint:string,state:MultipartState,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->MultipartWireResult{
     if(!localMultipartPolicy(endpoint,state.Plan,timeoutMs)){return wireFailed(state.Plan,state,"invalid_local_policy",0,false);}
     const prepared=PrepareMultipartAbort(endpoint,state,accessKey,secretKey,sessionToken,region,timestamp);if(!prepared.Ok){return wireFailed(state.Plan,state,prepared.Error,0,false);}
-    const reply=http.FetchBytesBounded("DELETE","http://"+endpoint+prepared.Request.Target,prepared.Request.Headers,prepared.Body,endpoint,timeoutMs,131072);
+    const reply=WangHttp.FetchBytesBounded("DELETE","http://"+endpoint+prepared.Request.Target,prepared.Request.Headers,prepared.Body,endpoint,timeoutMs,131072);
     return ResolveMultipartAbort(state,reply.TransportOk,reply.UnknownOutcome,reply.Response.Status,reply.Response.Body.Len());
 }
 
@@ -457,7 +457,7 @@ pub class ChunkSigner {
         var expected=ChunkBytes;if(self.remaining<(ChunkBytes as int64)){expected=self.remaining as int32;}if(data.Len()!=expected){return badChunk("invalid_chunk_length");}
         const hash=Crypto.Sha256Hex(Crypto.HexEncode(data));const text="AWS4-HMAC-SHA256-PAYLOAD\n"+self.timestamp+"\n"+self.scope+"\n"+self.previous+"\n"+EmptySha256+"\n"+hash;const signature=Hmac(self.key,text);
         const prefix=(chunkHex(data.Len())+";chunk-signature="+signature+"\r\n").AsBytes();const wire=Bytes.New(prefix.Len()+data.Len()+2);
-        if(!binary.copy(wire,0,prefix,0,prefix.Len())||!binary.copy(wire,prefix.Len(),data,0,data.Len())){return badChunk("chunk_copy");}wire[wire.Len()-2]=13;wire[wire.Len()-1]=10;
+        if(!Binary.copy(wire,0,prefix,0,prefix.Len())||!Binary.copy(wire,prefix.Len(),data,0,data.Len())){return badChunk("chunk_copy");}wire[wire.Len()-2]=13;wire[wire.Len()-1]=10;
         const nextWritten=self.written+(wire.Len() as int64);const final=data.Len()==0;if(nextWritten>self.EncodedLength||(final&&nextWritten!=self.EncodedLength)){return badChunk("chunk_wire_length");}
         self.previous=signature;self.remaining-=data.Len() as int64;self.written=nextWritten;if(final){self.finished=true;self.key="";}
         return new ChunkFrame{Ok:true,Error:"",Wire:wire,Signature:signature,DecodedLength:data.Len(),Final:final};
@@ -540,7 +540,7 @@ pub fn ProposedDownloadCheckpointDigest(cursor:DownloadCursor,proposal:DownloadP
 // Names are derived from identity/offset, never raw remote key or user input.
 fn segmentName(proposal:DownloadProposal)->string{return "s3-"+proposal.Identity+"-"+ToString(proposal.Start)+".segment";}
 fn checkpointName(cursor:DownloadCursor)->string{return "s3-"+cursor.Plan.Identity+"-"+ToString(cursor.NextOffset)+".checkpoint";}
-fn safeDirectory(directory:string)->bool{const parsed=fs.virtual_path(directory);return parsed.ok&&parsed.value==directory&&directory.AsBytes().Len()<=1024;}
+fn safeDirectory(directory:string)->bool{const parsed=FileSystem.virtual_path(directory);return parsed.ok&&parsed.value==directory&&directory.AsBytes().Len()<=1024;}
 fn segmentPath(directory:string,proposal:DownloadProposal)->string{return directory+"/"+segmentName(proposal);}
 fn checkpointPath(directory:string,cursor:DownloadCursor)->string{return directory+"/"+checkpointName(cursor);}
 pub fn DownloadSegmentName(cursor:DownloadCursor,proposal:DownloadProposal)->string{if(!validProposal(cursor,proposal)){return "";}return segmentName(proposal);}
@@ -550,13 +550,13 @@ fn segmentReceipt(path:string,proposal:DownloadProposal)->SegmentPublication{ret
 // One bounded atomic new file, no overwrite. Occupied is never auto-accepted.
 pub fn PublishDownloadSegment(directory:string,cursor:DownloadCursor,proposal:DownloadProposal,data:bytes)->SegmentPublication{
     if(!safeDirectory(directory)||!validProposal(cursor,proposal)||data.Len()!=proposal.Length||Crypto.Sha256Hex(Crypto.HexEncode(data))!=proposal.DataSha256){return badSegment("invalid_segment","");}
-    const path=segmentPath(directory,proposal);const result=fs.write_byte_buf_new_atomic_result(path,data);if(!Json.AsBool(Json.Get(result,"ok"))){return badSegment(Json.AsString(Json.Get(result,"kind")),path);}return segmentReceipt(path,proposal);
+    const path=segmentPath(directory,proposal);const result=FileSystem.write_byte_buf_new_atomic_result(path,data);if(!Json.AsBool(Json.Get(result,"ok"))){return badSegment(Json.AsString(Json.Get(result,"kind")),path);}return segmentReceipt(path,proposal);
 }
 // Check one exact existing regular segment using a held bounded descriptor.
 fn readExactDownloadFile(path:string,length:int32)->bytes{
-    if(length<1||length>MaxWindow){return Bytes.New(0);}const opened=fs.open_byte_reader(path);if(!Result.IsOk(opened)){return Bytes.New(0);}const handle=Result.UnwrapOr(opened,0 as int64);
-    const before=fs.byte_reader_size(handle);if(!Result.IsOk(before)||Result.UnwrapOr(before,-1 as int64)!=(length as int64)){fs.close_byte_reader(handle);return Bytes.New(0);}
-    const read=fs.read_byte_reader_range(handle,0,length as int64);const after=fs.byte_reader_size(handle);const closed=fs.close_byte_reader(handle);if(!Result.IsOk(read)||!Result.IsOk(after)||Result.UnwrapOr(after,-1 as int64)!=(length as int64)||!Result.IsOk(closed)||!Result.UnwrapOr(closed,false)){return Bytes.New(0);}
+    if(length<1||length>MaxWindow){return Bytes.New(0);}const opened=FileSystem.open_byte_reader(path);if(!Result.IsOk(opened)){return Bytes.New(0);}const handle=Result.UnwrapOr(opened,0 as int64);
+    const before=FileSystem.byte_reader_size(handle);if(!Result.IsOk(before)||Result.UnwrapOr(before,-1 as int64)!=(length as int64)){FileSystem.close_byte_reader(handle);return Bytes.New(0);}
+    const read=FileSystem.read_byte_reader_range(handle,0,length as int64);const after=FileSystem.byte_reader_size(handle);const closed=FileSystem.close_byte_reader(handle);if(!Result.IsOk(read)||!Result.IsOk(after)||Result.UnwrapOr(after,-1 as int64)!=(length as int64)||!Result.IsOk(closed)||!Result.UnwrapOr(closed,false)){return Bytes.New(0);}
     const data=Result.UnwrapOr(read,Bytes.New(0));if(data.Len()!=length){return Bytes.New(0);}return data;
 }
 // Explicit crash recovery, never overwrites or deletes. Only exact current bytes
@@ -574,13 +574,13 @@ fn validSegment(directory:string,cursor:DownloadCursor,proposal:DownloadProposal
 // Not a two-file transaction; caller retains prior checkpoint until success.
 pub fn PublishDownloadCheckpoint(directory:string,cursor:DownloadCursor,proposal:DownloadProposal,publication:SegmentPublication)->CheckpointPublication{
     if(!safeDirectory(directory)||!validProposal(cursor,proposal)||!validSegment(directory,cursor,proposal,publication)||!ReconcileDownloadSegment(directory,cursor,proposal).Ok){return badCheckpoint("segment_not_verified","");}
-    const path=checkpointPath(directory,proposal.next);const text=DownloadCheckpointText(proposal.next);const result=fs.write_text_new_atomic_result(path,text);if(!Json.AsBool(Json.Get(result,"ok"))){return badCheckpoint(Json.AsString(Json.Get(result,"kind")),path);}return checkpointReceipt(path,proposal.next);
+    const path=checkpointPath(directory,proposal.next);const text=DownloadCheckpointText(proposal.next);const result=FileSystem.write_text_new_atomic_result(path,text);if(!Json.AsBool(Json.Get(result,"ok"))){return badCheckpoint(Json.AsString(Json.Get(result,"kind")),path);}return checkpointReceipt(path,proposal.next);
 }
 // Explicit recovery if both already-published files match the same trusted
 // prior cursor and proposal, never accepts a mismatched checkpoint.
 pub fn ReconcileDownloadCheckpoint(directory:string,cursor:DownloadCursor,proposal:DownloadProposal)->CheckpointPublication{
     if(!safeDirectory(directory)||!validProposal(cursor,proposal)||!ReconcileDownloadSegment(directory,cursor,proposal).Ok){return badCheckpoint("segment_not_verified","");}
-    const path=checkpointPath(directory,proposal.next);const text=DownloadCheckpointText(proposal.next);const data=readExactDownloadFile(path,text.AsBytes().Len());if(data.Len()!=text.AsBytes().Len()||!utf8.valid(data)||data.AsString()!=text){return badCheckpoint("checkpoint_mismatch_or_missing",path);}return checkpointReceipt(path,proposal.next);
+    const path=checkpointPath(directory,proposal.next);const text=DownloadCheckpointText(proposal.next);const data=readExactDownloadFile(path,text.AsBytes().Len());if(data.Len()!=text.AsBytes().Len()||!Utf8.valid(data)||data.AsString()!=text){return badCheckpoint("checkpoint_mismatch_or_missing",path);}return checkpointReceipt(path,proposal.next);
 }
 // Diagnostic local fetch only; explicit cursor scope, no auto advancement or disk I/O.
 pub fn ReadDownloadWindowLocal(endpoint:string,cursor:DownloadCursor,accessKey:string,secretKey:string,sessionToken:string,region:string,timestamp:string,timeoutMs:int32)->RangeResult{
@@ -599,11 +599,11 @@ pub class DownloadAssembly {
     pub fn Ready()->bool{return self.phase=="Open"&&self.handle>0;}
     pub fn Error()->string{return self.error;}
     pub fn Cursor()->DownloadCursor{if(!self.Ready()){return badCursor("assembly_not_open");}return makeCursor(self.cursor.Plan,self.cursor.NextOffset,self.cursor.Chain);}
-    fn fail(code:string){if(self.Ready()){fs.abort_byte_writer(self.handle);}self.handle=0;self.phase="Failed";self.error=code;}
+    fn fail(code:string){if(self.Ready()){FileSystem.abort_byte_writer(self.handle);}self.handle=0;self.phase="Failed";self.error=code;}
     fn appendProposal(proposal:DownloadProposal,data:bytes)->bool{
         if(!self.Ready()){return false;}
         if(!validProposal(self.cursor,proposal)||data.Len()!=proposal.Length||Crypto.Sha256Hex(Crypto.HexEncode(data))!=proposal.DataSha256){self.fail("invalid_assembly_window");return false;}
-        const written=fs.append_byte_writer(self.handle,self.cursor.NextOffset,data);
+        const written=FileSystem.append_byte_writer(self.handle,self.cursor.NextOffset,data);
         if(!Result.IsOk(written)||Result.UnwrapOr(written,-1 as int64)!=proposal.NextOffset){self.fail("held_write_failed");return false;}
         self.cursor=makeCursor(self.cursor.Plan,proposal.NextOffset,proposal.AfterChain);return true;
     }
@@ -623,7 +623,7 @@ pub class DownloadAssembly {
         return self.appendProposal(proposal,data);
     }
     pub fn Abort()->bool{
-        if(!self.Ready()){return false;}const closed=fs.abort_byte_writer(self.handle);self.handle=0;self.phase="Aborted";self.error="aborted";
+        if(!self.Ready()){return false;}const closed=FileSystem.abort_byte_writer(self.handle);self.handle=0;self.phase="Aborted";self.error="aborted";
         return Result.IsOk(closed)&&Result.UnwrapOr(closed,false);
     }
     // Require exact caller-expected final chain. This is a window digest chain,
@@ -633,7 +633,7 @@ pub class DownloadAssembly {
         const window=NextDownloadWindow(self.cursor);const chain=self.cursor.Chain;
         if(!window.Ok||!window.Complete||!hashShape(expectedChain)||chain!=expectedChain){self.fail("assembly_incomplete_or_chain_mismatch");return assemblyReceipt(false,self.error,false,true,false,false,0,chain);}
         const handle=self.handle;self.handle=0;self.phase="Finished";
-        const reply=fs.commit_byte_writer(handle);
+        const reply=FileSystem.commit_byte_writer(handle);
         if(!Json.AsBool(Json.Get(reply,"ok"))){self.error=Json.AsString(Json.Get(reply,"kind"));return assemblyReceipt(false,self.error,false,true,false,false,0,chain);}
         const value=Json.Get(reply,"value");
         if(Json.Type(value)!="object"||Json.Len(value)!=6||Json.Type(Json.Get(value,"committed"))!="bool"||Json.Type(Json.Get(value,"visibilityKnown"))!="bool"||Json.Type(Json.Get(value,"pathStable"))!="bool"||Json.Type(Json.Get(value,"durable"))!="bool"||Json.Type(Json.Get(value,"acceptedBytes"))!="string"||Json.Type(Json.Get(value,"warning"))!="string"){self.error="invalid_publication_receipt";return assemblyReceipt(false,self.error,false,false,false,false,0,chain);}
@@ -644,7 +644,7 @@ pub class DownloadAssembly {
 }
 pub fn OpenDownloadAssembly(plan:DownloadPlan,destination:string)->DownloadAssembly{
     const cursor=BeginDownload(plan);if(!cursor.Ok){return new DownloadAssembly{handle:0,cursor:cursor,phase:"Failed",error:cursor.Error};}
-    const opened=fs.open_new_byte_writer(destination,plan.Total);
+    const opened=FileSystem.open_new_byte_writer(destination,plan.Total);
     if(!Result.IsOk(opened)){return new DownloadAssembly{handle:0,cursor:cursor,phase:"Failed",error:Result.ErrorOr(opened,"held_open_failed")};}
     return new DownloadAssembly{handle:Result.UnwrapOr(opened,0 as int64),cursor:cursor,phase:"Open",error:""};
 }

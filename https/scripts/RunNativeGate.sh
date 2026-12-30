@@ -5,7 +5,7 @@ set -euo pipefail
 umask 077
 script_root="$(cd "$(dirname "$0")/.." && pwd)"
 pin="${1:-}"
-http_pin=ec19cda03c975cf88c085ef19447426253bcdcb7
+http_pin=efa2511f6d8a63b89f3a1be14b043e4e487c2206
 [[ "$pin" =~ ^[0-9a-f]{40}$ ]] || { echo "usage: $0 <reviewed S3 full commit>"; exit 2; }
 : "${WANG_GATE_COMPILER:?set reviewed compiler absolute path}"
 [[ "$WANG_GATE_COMPILER" == /* && -x "$WANG_GATE_COMPILER" ]] || { echo "need absolute executable reviewed compiler" >&2; exit 2; }
@@ -47,25 +47,25 @@ name = "wang-s3-https-gate"
 version = "0.1.0"
 entry = "Main.wang"
 [dependencies]
-s3 = { git = "https://github.com/neko233-com/wang-s3", branch = "main" }
-s3_https = { git_package = { origin = "https://github.com/neko233-com/wang-s3", branch = "main", subdir = "https" } }
-http = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
-https = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }
+S3 = { git = "https://github.com/neko233-com/wang-s3", branch = "main" }
+S3Https = { git_package = { origin = "https://github.com/neko233-com/wang-s3", branch = "main", subdir = "https" } }
+WangHttp = { git = "https://github.com/neko233-com/wang-http", branch = "main" }
+WangHttps = { git_package = { origin = "https://github.com/neko233-com/wang-http", branch = "main", subdir = "https" } }
 MANIFEST
 env -u WANG_TLS_STATIC_ARCHIVE -u WANG_TLS_UNWIND_ARCHIVE python3 -B - "$WANG_GATE_COMPILER" "$scratch/app" "$pin" "$http_pin" <<'PY'
 import os,signal,subprocess,sys,tomllib
 compiler,app,pin,http_pin=sys.argv[1:]
-p=subprocess.Popen([compiler,"get",app,"--install","s3_https","--commit",pin,"--install","https","--commit",http_pin,"--reachable"],start_new_session=True)
+p=subprocess.Popen([compiler,"get",app,"--install","S3Https","--commit",pin,"--install","WangHttps","--commit",http_pin,"--reachable"],start_new_session=True)
 try: code=p.wait(timeout=60)
 except subprocess.TimeoutExpired:
  os.killpg(p.pid,signal.SIGKILL);p.wait();raise SystemExit(124)
 if code:raise SystemExit(code)
 with open(app+"/wang.lock","rb") as f: lock=tomllib.load(f)
-rows={r["name"]:r for r in lock["packages"]}
-assert lock["version"]==3 and set(rows)=={"s3","s3_https","http","https"}
-assert all(rows[k]["commit"]==pin for k in ("s3","s3_https"))
-assert all(rows[k]["commit"]==http_pin for k in ("http","https"))
-assert rows["s3_https"]["subdir"]=="https" and rows["https"]["subdir"]=="https"
+Rows={r["name"]:r for r in lock["packages"]}
+assert lock["version"]==3 and set(rows)=={"S3","S3Https","WangHttp","WangHttps"}
+assert all(rows[k]["commit"]==pin for k in ("S3","S3Https"))
+assert all(rows[k]["commit"]==http_pin for k in ("WangHttp","WangHttps"))
+assert rows["S3Https"]["subdir"]=="https" and rows["WangHttps"]["subdir"]=="https"
 PY
 lock_hash="$(shasum -a256 "$scratch/app/wang.lock")"
 if [[ "$mode" == 0 ]]; then
