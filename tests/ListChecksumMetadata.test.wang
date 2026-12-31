@@ -1,0 +1,25 @@
+import "../src/Lib.wang" as S3;
+
+fn Spec()->S3.ListSpec{return new S3.ListSpec{Bucket:"fixture",Prefix:"asset/",Delimiter:"",Token:"",MaxKeys:1};}
+fn Page(extra:string)->string{
+    return "<ListBucketResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\"><Name>fixture</Name><Prefix>asset%2F</Prefix><MaxKeys>1</MaxKeys><KeyCount>1</KeyCount><EncodingType>url</EncodingType><IsTruncated>false</IsTruncated><Contents><Key>asset%2Fdemo.bin</Key><Size>3</Size>"+extra+"<ETag>&quot;opaque-1&quot;</ETag><LastModified>2026-12-31T00:00:00Z</LastModified><StorageClass>STANDARD</StorageClass></Contents></ListBucketResult>";
+}
+fn Algorithm(value:string)->string{return "<ChecksumAlgorithm>"+value+"</ChecksumAlgorithm>";}
+@Test
+fn KnownOptionalChecksumMetadataKeepsObjectProjection(){
+    var fields="";for value in ["CRC32","CRC32C","SHA1","SHA256","CRC64NVME","SHA512","MD5","XXHASH64","XXHASH3","XXHASH128"]{fields+=Algorithm(value);}
+    for optional in ["",Algorithm("CRC64NVME"),"<ChecksumType>COMPOSITE</ChecksumType>",fields+"<ChecksumType>FULL_OBJECT</ChecksumType>"]{
+        const page=S3.DecodeListObjects(Page(optional).AsBytes(),Spec());
+        Assert(page.Ok);Assert(!page.Truncated);AssertEq(page.Objects.Len(),1);AssertEq(page.CommonPrefixes.Len(),0);
+        const entry=page.Objects.Get(0);AssertEq(entry.Key,"asset/demo.bin");AssertEq(entry.Size,3);AssertEq(entry.ETag,"\"opaque-1\"");
+        AssertEq(entry.StorageClass,"STANDARD");AssertEq(entry.LastModified,"2026-12-31T00:00:00Z");
+    }
+}
+@Test
+fn InvalidOptionalMetadataRefusesWholePage(){
+    for malformed in [Algorithm("CRC32")+Algorithm("CRC32"),Algorithm("NOT_KNOWN"),Algorithm(""),Algorithm("SHA256 SHA512"),Algorithm("XXXXXXXXXXXXXXXXX"),"<ChecksumAlgorithm/>","<ChecksumAlgorithm><SHA256/></ChecksumAlgorithm>","<ChecksumType>COMPOSITE</ChecksumType><ChecksumType>FULL_OBJECT</ChecksumType>","<ChecksumType>UNKNOWN</ChecksumType>","<ChecksumType/>","<Owner><ID>opaque</ID></Owner>","<RestoreStatus/>","<ChecksumAlgorithm x=\"1\">CRC32</ChecksumAlgorithm>"]{
+        const page=S3.DecodeListObjects(Page(malformed).AsBytes(),Spec());Assert(!page.Ok);AssertEq(page.Objects.Len(),0);AssertEq(page.CommonPrefixes.Len(),0);
+    }
+    const outside=Page("").Replace("<Name>fixture</Name>","<Name>fixture</Name>"+Algorithm("SHA256"));
+    Assert(!S3.DecodeListObjects(outside.AsBytes(),Spec()).Ok);
+}

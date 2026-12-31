@@ -124,8 +124,9 @@ continuation. `PrepareListObjects` signs one raw token exactly once.
 `ListObjectsLocal` only admits synthetic loopback; `DecodeListObjects` /
 `ValidateListResponse` pure page decoding accepts a constrained general-purpose
 S3 XML schema (256KiB body, five predefined XML entities, no DTD, external
-entities, CDATA, arbitrary attributes, Owner/checksum extensions or partial
-results). URL decode keys/prefix/delimiter once, never the continuation token.
+entities, CDATA, arbitrary attributes, Owner/RestoreStatus extensions or partial
+results). Optional known checksum metadata in Contents is admitted and discarded
+as described in the scoped receipt below. URL decode keys/prefix/delimiter once, never the continuation token.
 Exact bucket, echo, count, media, token progression, duplicate and 64-bit size
 checks. No automatic pagination/snapshot, no live AWS, directory buckets or
 remote plaintext. Signed target limit may further restrict token/prefix length.
@@ -233,3 +234,28 @@ and wrong ETag/total/occupied refusal; [receipt](https/README.md).
 
 Current source requires PascalCase aliases `S3`, `S3Https`, `WangHttp`, `WangHttps`. Historical lower-alias dependency examples and old HTTP pins above remain historical proof only; current exact HTTP source efa2511f6d8a63b89f3a1be14b043e4e487c2206. CWANG=0 Mac retirement compiler19f2689062bb: root strict ownership clean, 17/17 existing local synthetic VM tests, optional HTTPS local same-candidate graph 11/553/83 ownership clean. No actual cloud/service or new native/TLS peer acceptance.
 Existing external private owner/reflection/transport denial probes passed on canonical local graph; no network.
+
+## Optional ListObjectsV2 checksum metadata
+
+The existing strict XML dialect now admits the ten unique, documented
+`ChecksumAlgorithm` array values and one optional `ChecksumType` leaf
+(`COMPOSITE` or `FULL_OBJECT`) inside each `Contents`. Raw scalar text is
+bounded to 16 bytes and at most 11 extra fields; duplicate/unknown/empty,
+nested or attributed checksum fields fail closed. Optional fields are
+recognized and discarded, not returned as digest values and never evidence
+of object integrity. Existing ListedObject shape, ETag/identity, scope and
+pagination are unchanged. Owner, RestoreStatus, directory buckets, arbitrary
+extensions, and checksum-value verification remain separate. Reference:
+https://docs.aws.amazon.com/AmazonS3/latest/API/API_Object.html
+
+Actual official Wang 1.1.0 Linux x86_64 compiler SHA256
+`63412b8b59ceaf38681620231b38f37ca93f5346ed38fa10aa49f06042dce6fc`,
+CWANG=0, empty PATH, one worker, exact pinned WangHttp efa2511f6 (private
+local-path staging, temporary manifest SHA256
+`e08f79992bc678885a9a761d6e4b1c44ccfcfaca0d5ba962a6aeea269a1d1035`;
+tracked v3 lock checked but not changed or installed). Strict ownership
+516 functions/10 modules/zero diagnostics, Source/WBC/native each 2/2
+new affected cases (six executions), four commands exit 0 with empty
+stderr and owned scratch removed. Tiny synthetic XML only; no real S3
+service, network/TLS, credentials, storage, throughput, earlier suite
+rerun, installed consumer or other target qualification.

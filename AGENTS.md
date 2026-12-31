@@ -16,3 +16,5 @@ pins; update linked docs/PLAN/skill when public contracts change.
 <!-- /wang-cwang-policy:v2 -->
 
 - Use canonical code-visible aliases `S3`, `S3Https`, `WangHttp`, `WangHttps`; preserve exact Git origins/subdirectories/locked commits. No retired aliases.
+
+- ListObjects optional checksum metadata recognizes only the ten documented unique algorithms and singleton checksum type under Contents. Fixed +11 fields and 16-byte raw leaf cap; never use metadata as checksum verification or change prior scope/ETag. Run only `tests/ListChecksumMetadata.test.wang` affected Source/WBC/native; local-path proof is not Git install or network/TLS acceptance.

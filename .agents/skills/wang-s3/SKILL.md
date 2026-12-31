@@ -93,3 +93,5 @@ and --check; unknown declarations stay structural only.
 <!-- /wang-cwang-policy:v2 -->
 
 - Exact canonical current source 4572f33d5fe6f4fad593910fdc8759646bed71f9, HTTP efa2511; CWANG=0 strict retirement19f primary root 17/17 local VM actual and HTTPS local graph 11/553/83 ownership clean. Historical native/cloud/service proofs stay version-scoped.
+
+- ListObjectsV2 known optional checksum metadata: direct Contents leaves only, ten distinct documented ChecksumAlgorithm enums and one ChecksumType, +11 fields/16B raw leaf cap; validated then discarded, no checksum integrity proof. `tests/ListChecksumMetadata.test.wang` exact new two cases each Source/WBC/native Linux1.1.0 passed; private exact HTTP local path only, no network/TLS or installed proof.

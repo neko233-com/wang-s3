@@ -8,7 +8,8 @@
 - [x] Exact same-snapshot public cold child installation and source-provenance API proof (four-row v3 lock unchanged).
 - [x] Typed ListObjectsV2 constrained XML, bounded explicit pagination and status/error envelope refusal; five predefined entities only, actual synthetic signed loopback.
 - [x] Typed ListObjectsV2 native HTTPS reuse and actual TLS page gate.
-- [ ] Extended ListObjectsV2 XML compatibility (Owner/checksum/other optional fields, directory buckets).
+- [ ] Extended ListObjectsV2 XML compatibility (Owner/RestoreStatus/other optional fields, directory buckets).
+- [x] Known optional Contents checksum algorithm/type metadata compatibility, bounded and discarded (not proof). Official Wang1.1.0 Linux x86_64 strict516/10/0 and Source/WBC/native2/2 each, exact pinned HTTP local path, tiny synthetic XML only; no old suite, install/TLS/network or checksum-verification claim.
 - [x] Pure multipart exact logical plan, sequential receipt, bounded final part and signed initiation/complete/abort descriptors, 200-with-error refusal and unknown phase.
 - [x] Actual typed small final-part-only synthetic local lifecycle, no implicit retries.
 - [x] Actual typed small final-part-only verified HTTPS lifecycle, no implicit retries.

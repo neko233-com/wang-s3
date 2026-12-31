@@ -38,7 +38,7 @@ TLS、Windows/Linux原生执行、multipart、ListObjectsV2、吞吐量。
 
 `ListSpec` 绑定桶/前缀/分隔符、1–256项及调用方持有的不透明令牌；
 签名一次编码；仅合成回环网络。纯XML解码256KiB，仅五种预定义实体，
-拒绝DTD、外部实体、CDATA、未知属性、Owner/校验和扩展或部分结果。
+拒绝DTD、外部实体、CDATA、未知属性、Owner/RestoreStatus 扩展或部分结果；已允许下方所述的已知校验算法和类型元数据，但不视为完整性验证。
 键、前缀、分隔符URL解码一次，令牌绝不URL解码；校验桶、返回范围、
 计数、媒体类型、令牌重复及精确64位大小。无自动分页、快照、真实AWS、
 目录桶、远程明文；签名请求目标长度进一步限制令牌。严格8/306/54，
@@ -110,3 +110,14 @@ Wang1.0.10新编译器实际严格8/355/62，官方三分块黄金向量VM/Nativ
 
 Current source requires PascalCase aliases `S3`, `S3Https`, `WangHttp`, `WangHttps`. Historical lower-alias dependency examples and old HTTP pins above remain historical proof only; current exact HTTP source efa2511f6d8a63b89f3a1be14b043e4e487c2206. CWANG=0 Mac retirement compiler19f2689062bb: root strict ownership clean, 17/17 existing local synthetic VM tests, optional HTTPS local same-candidate graph 11/553/83 ownership clean. No actual cloud/service or new native/TLS peer acceptance.
 Existing external private owner/reflection/transport denial probes passed on canonical local graph; no network.
+
+### ListObjectsV2 可选校验元数据
+
+每个 Contents 内允许官方十种互不重复的 ChecksumAlgorithm 值及至多一个
+ChecksumType（COMPOSITE/FULL_OBJECT），原始标量文本上限16字节、最多额外11字段。
+非法、重复、空、嵌套、属性或未知字段均拒绝整页；识别后不保留这些元数据，
+不视为内容校验凭据、不改变 ListedObject、ETag、范围和分页。Owner、RestoreStatus、
+目录桶及实际内容校验仍独立。官方 Wang 1.1.0 Linux x86_64、CWANG=0、
+精确已锁 HTTP 本地路径暂存，严格516/10/0，Source/WBC/native 各2/2，
+四项命令退出0且stderr为空，临时目录已清理。仅小型合成 XML，
+无真实 S3、网络/TLS、凭据、存储、吞吐、Git安装或其他目标验收，未重跑旧套件。

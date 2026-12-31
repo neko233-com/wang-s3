@@ -217,8 +217,9 @@ class XmlCursor {
         while(self.Pos<self.Data.Len()&&self.Data[self.Pos]!=62){if(self.Data[self.Pos]==60||self.Pos-start>=128){return "";}self.Pos+=1;}
         if(self.Pos>=self.Data.Len()){return "";}const value=self.Data.Slice(start,self.Pos).AsString();self.Pos+=1;return value;
     }
-    fn text()->XmlText{
-        const start=self.Pos;while(self.Pos<self.Data.Len()&&self.Data[self.Pos]!=60){if(self.Pos-start>=8192){return xmlFail();}self.Pos+=1;}if(self.Pos>=self.Data.Len()){return xmlFail();}
+    fn text()->XmlText{return self.textLimited(8192);}
+    fn textLimited(maximum:int32)->XmlText{
+        const start=self.Pos;while(self.Pos<self.Data.Len()&&self.Data[self.Pos]!=60){if(self.Pos-start>=maximum){return xmlFail();}self.Pos+=1;}if(self.Pos>=self.Data.Len()){return xmlFail();}
         var i=start;var chunk=start;var result="";
         while(i<self.Pos){
             const b=self.Data[i];if(b<32&&!xmlSpace(b)){return xmlFail();}
@@ -232,11 +233,33 @@ class XmlCursor {
 }
 class XmlFields { Ok:bool; Values:Map<string,string>; }
 fn xmlFieldsFail()->XmlFields{return new XmlFields{Ok:false,Values:Map.New()};}
-fn readXmlFields(cursor:XmlCursor,end:string,allowed:List<string>)->XmlFields{
-    const fields:Map<string,string> = Map.New();
-    for i in 0..allowed.Len()+1{
+// Official S3 Object checksum enum metadata; not the checksum value or a proof.
+fn listChecksumBit(value:string)->int32{
+    if(value=="CRC32"){return 1;}if(value=="CRC32C"){return 2;}if(value=="SHA1"){return 4;}
+    if(value=="SHA256"){return 8;}if(value=="CRC64NVME"){return 16;}if(value=="SHA512"){return 32;}
+    if(value=="MD5"){return 64;}if(value=="XXHASH64"){return 128;}if(value=="XXHASH3"){return 256;}
+    if(value=="XXHASH128"){return 512;}return 0;
+}
+fn readXmlFields(cursor:XmlCursor,end:string,allowed:List<string>,checksumProfile:bool)->XmlFields{
+    const fields:Map<string,string> = Map.New();var maximum=allowed.Len()+1;
+    var checksumMask:int32=0;var checksumTypeSeen=false;
+    if(checksumProfile){maximum+=11;}
+    for i in 0..maximum{
         const raw=cursor.tag();if(raw=="/"+end){return new XmlFields{Ok:true,Values:fields};}
         var name=raw;const empty=raw.EndsWith("/");if(empty){name=raw.Substr(0,raw.Len()-1);}
+        if(checksumProfile&&(name=="ChecksumAlgorithm"||name=="ChecksumType")){
+            // Known optional direct leaf fields only. Bound raw scalar text;
+            // never retain or treat these values as verification evidence.
+            if(empty){return xmlFieldsFail();}const text=cursor.textLimited(16);
+            if(!text.Ok||cursor.tag()!="/"+name){return xmlFieldsFail();}
+            if(name=="ChecksumAlgorithm"){
+                const bit=listChecksumBit(text.Value);if(bit==0){return xmlFieldsFail();}
+                if((checksumMask/bit)%2!=0){return xmlFieldsFail();}checksumMask+=bit;
+            }else{
+                if(checksumTypeSeen||(text.Value!="COMPOSITE"&&text.Value!="FULL_OBJECT")){return xmlFieldsFail();}checksumTypeSeen=true;
+            }
+            continue;
+        }
         if(!allowed.Contains(name)||fields.Has(name)){return xmlFieldsFail();}
         if(empty){fields.Set(name,"");}else{const text=cursor.text();if(!text.Ok||cursor.tag()!="/"+name){return xmlFieldsFail();}fields.Set(name,text.Value);}
     }return xmlFieldsFail();
@@ -256,14 +279,14 @@ pub fn DecodeListObjects(data:bytes,spec:ListSpec)->ListPage{
         const raw=cursor.tag();if(raw=="/ListBucketResult"){closed=true;break;}
         if(raw=="Contents"){
             if(objects.Len()+prefixes.Len()>=spec.MaxKeys){return listFailure("list_count_limit",200,false);}
-            const fields=readXmlFields(cursor,"Contents",objectNames);if(!fields.Ok||!fields.Values.Has("Key")||!fields.Values.Has("Size")||!fields.Values.Has("ETag")||!fields.Values.Has("LastModified")||!fields.Values.Has("StorageClass")){return listFailure("invalid_object",200,false);}
+            const fields=readXmlFields(cursor,"Contents",objectNames,true);if(!fields.Ok||!fields.Values.Has("Key")||!fields.Values.Has("Size")||!fields.Values.Has("ETag")||!fields.Values.Has("LastModified")||!fields.Values.Has("StorageClass")){return listFailure("invalid_object",200,false);}
             const key=decodeListKey(fields.Values.Get("Key"));const size=ParseDecimal(fields.Values.Get("Size"));const tag=fields.Values.Get("ETag");const modified=fields.Values.Get("LastModified");const storage=fields.Values.Get("StorageClass");
             if(!key.Ok||key.Value==""||!key.Value.StartsWith(spec.Prefix)||seen.Has(key.Value)||size<0||size>53687091200000||!StrongETag(tag)||modified.Len()<1||modified.Len()>64||storage.Len()<1||storage.Len()>64){return listFailure("invalid_object",200,false);}
             seen.Set(key.Value,true);objects.Push(new ListedObject{Key:key.Value,Size:size,ETag:tag,LastModified:modified,StorageClass:storage});continue;
         }
         if(raw=="CommonPrefixes"){
             if(spec.Delimiter==""||objects.Len()+prefixes.Len()>=spec.MaxKeys){return listFailure("invalid_common_prefix",200,false);}
-            const fields=readXmlFields(cursor,"CommonPrefixes",prefixNames);if(!fields.Ok||!fields.Values.Has("Prefix")){return listFailure("invalid_common_prefix",200,false);}
+            const fields=readXmlFields(cursor,"CommonPrefixes",prefixNames,false);if(!fields.Ok||!fields.Values.Has("Prefix")){return listFailure("invalid_common_prefix",200,false);}
             const key=decodeListKey(fields.Values.Get("Prefix"));if(!key.Ok||key.Value==spec.Prefix||!key.Value.StartsWith(spec.Prefix)||!key.Value.EndsWith(spec.Delimiter)||seen.Has(key.Value)){return listFailure("invalid_common_prefix",200,false);}
             seen.Set(key.Value,true);prefixes.Push(key.Value);continue;
         }
@@ -330,7 +353,7 @@ fn xmlEscape(text:string)->string{return text.Replace("&","&amp;").Replace("<","
 fn multipartFields(data:bytes,rootName:string,allowed:List<string>)->XmlFields{
     if(data.Len()<1||data.Len()>65536||!Utf8.valid(data)){return xmlFieldsFail();}
     const cursor=new XmlCursor{Data:data.Slice(0,data.Len()),Pos:0};var root=cursor.tag();if(root=="?xml version=\"1.0\" encoding=\"UTF-8\"?"){root=cursor.tag();}
-    if(root!=rootName+" xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\""){return xmlFieldsFail();}const fields=readXmlFields(cursor,rootName,allowed);if(!fields.Ok||!cursor.ended()){return xmlFieldsFail();}return fields;
+    if(root!=rootName+" xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\""){return xmlFieldsFail();}const fields=readXmlFields(cursor,rootName,allowed,false);if(!fields.Ok||!cursor.ended()){return xmlFieldsFail();}return fields;
 }
 // A successful initiation receipt is bound to exact bucket and raw key.
 pub fn DecodeMultipartInitiation(status:int64,data:bytes,plan:MultipartPlan)->MultipartState{
